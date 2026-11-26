@@ -6,15 +6,17 @@ $staLock=$null
 $staTranscript=$false
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $ProgressPreference='SilentlyContinue'
+. (Join-Path $PSScriptRoot 'download.ps1')
 
 function Get-StaPackage([string]$Url,[string]$Destination,[string]$Hash,[string]$Algorithm='SHA256') {
     if (-not $Url.StartsWith('https://')) { throw 'Package downloads must use HTTPS.' }
     if (-not $Hash -or $Hash -notmatch '^[a-fA-F0-9]+$') { throw "Missing publisher checksum: $Url" }
-    if ((Test-Path -LiteralPath $Destination) -and (Get-FileHash -LiteralPath $Destination -Algorithm $Algorithm).Hash -eq $Hash) { return }
+    if ((Test-Path -LiteralPath $Destination) -and (Get-FileHash -LiteralPath $Destination -Algorithm $Algorithm).Hash -eq $Hash) { Write-Host "Already downloaded and verified: $Destination"; return }
     New-Item -ItemType Directory -Path (Split-Path -Parent $Destination) -Force | Out-Null
     Write-Host "Downloading: $Url"
     # Keep incomplete downloads separate. A failed transfer is retried next run.
-    Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile "$Destination.part"
+    Invoke-StaDownload $Url "$Destination.part"
+    Write-Host "Verifying $Algorithm checksum: $Destination"
     if ((Get-FileHash -LiteralPath "$Destination.part" -Algorithm $Algorithm).Hash -ne $Hash) { throw "Checksum mismatch: $Url" }
     Move-Item -LiteralPath "$Destination.part" -Destination $Destination -Force
 }
@@ -42,6 +44,7 @@ function Install-StaAndroid {
         $staJdk=(Invoke-RestMethod 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows&vendor=eclipse')[0].binary.package
         $staZip=Join-Path $staTools 'downloads\jdk21.zip'
         Get-StaPackage $staJdk.link $staZip $staJdk.checksum
+        Write-Host 'Extracting JDK 21...'
         Expand-Archive -LiteralPath $staZip -DestinationPath (Join-Path $staTools 'jdk') -Force
         $staJava=Get-ChildItem (Join-Path $staTools 'jdk') -Directory | Where-Object {Test-Path (Join-Path $_.FullName 'bin\javac.exe')} | Sort-Object Name -Descending | Select-Object -First 1
         if (-not $staJava) { throw 'JDK extraction did not produce javac.exe.' }
@@ -66,6 +69,7 @@ function Install-StaAndroid {
             $staZip=Join-Path $staTools 'downloads\android-commandline19.zip'
             Get-StaPackage ('https://dl.google.com/android/repository/'+$staArchive.complete.url) $staZip $staArchive.complete.checksum.InnerText $staArchive.complete.checksum.type
             $staStage=Join-Path $staTools 'downloads\android-commandline19'
+            Write-Host 'Extracting Android command-line tools...'
             Expand-Archive -LiteralPath $staZip -DestinationPath $staStage -Force
             $staDest=Join-Path $env:ANDROID_HOME 'cmdline-tools\19.0'
             New-Item -ItemType Directory -Path $staDest -Force | Out-Null

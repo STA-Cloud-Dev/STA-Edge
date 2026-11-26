@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $staRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'download.ps1')
 $staTools = Join-Path $staRoot '.tools'
 New-Item -ItemType Directory -Path $staTools -Force | Out-Null
 
@@ -8,10 +9,11 @@ function Get-ReleaseAsset([string]$Repository, [string]$Tag, [string]$Name, [str
     $asset = $release.assets | Where-Object name -EQ $Name | Select-Object -First 1
     if (-not $asset) { throw "Official release asset not found: $Name" }
     Write-Host "Downloading $Name from $Repository..."
-    Invoke-WebRequest $asset.browser_download_url -OutFile $Destination
+    Invoke-StaDownload $asset.browser_download_url "$Destination.part"
     if ($asset.digest -and $asset.digest.StartsWith('sha256:')) {
         $expected = $asset.digest.Substring(7)
-        $stream=[IO.File]::OpenRead($Destination)
+        Write-Host "Verifying SHA256: $Name"
+        $stream=[IO.File]::OpenRead("$Destination.part")
         $sha=[Security.Cryptography.SHA256]::Create()
         try { $actual=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
         finally { $sha.Dispose(); $stream.Dispose() }
@@ -19,6 +21,7 @@ function Get-ReleaseAsset([string]$Repository, [string]$Tag, [string]$Name, [str
     } else {
         Write-Host 'GitHub does not provide a digest for this asset; HTTPS publisher URL was used.'
     }
+    Move-Item -LiteralPath "$Destination.part" -Destination $Destination -Force
 }
 
 if (-not (Test-Path (Join-Path $staTools 'llvm\bin\clang-cl.exe'))) {
@@ -28,6 +31,7 @@ if (-not (Test-Path (Join-Path $staTools 'llvm\bin\clang-cl.exe'))) {
     $archive = Join-Path $staTools 'llvm-archive.exe'
     Get-ReleaseAsset 'llvm/llvm-project' 'llvmorg-21.1.8' 'LLVM-21.1.8-win64.exe' $archive
     # Extract the compiler payload only. Never run the LLVM installer.
+    Write-Host 'Extracting portable LLVM...'
     & $sevenZip x $archive "-o$(Join-Path $staTools 'llvm')" -y 'bin/clang.exe' 'bin/clang-cl.exe' 'bin/lld-link.exe' 'bin/llvm-lib.exe' 'bin/llvm-rc.exe' 'bin/llvm-ar.exe' 'lib/clang/*'
     if ($LASTEXITCODE -ne 0) { throw 'Could not extract portable LLVM.' }
 }
