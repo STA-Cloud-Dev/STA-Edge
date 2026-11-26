@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "Only the local main window can use core event APIs; no shell or filesystem plugin access.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-close"]
+}

@@ -1,0 +1,44 @@
+# Build output and dependencies (at any depth)
+output/
+dist/
+node_modules/
+target/
+coverage/
+*.tsbuildinfo
+
+# Local portable toolchain and generated Tauri schemas
+/.tools/
+/.xwin-cache/
+/windows/src-tauri/gen/schemas/
+
+# Logs and local databases
+*.log
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+
+# Environment variables and private signing material
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.dpapi
+
+# Editor/OS temporary files
+.idea/
+.vs/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini

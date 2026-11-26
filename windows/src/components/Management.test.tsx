@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { Management } from "./Management";
+import { UpdateDialog } from "./Updates";
+import { invoke } from "../services/api";
+import { emptyNode } from "../types";
+vi.mock("../services/api", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => {}),
+}));
+const call = vi.mocked(invoke);
+const node = {
+  ...emptyNode(),
+  id: "fixture-node",
+  name: "Fixture VPS",
+  host: "127.0.0.1",
+};
+const task = {
+  id: "fixture-task",
+  kind: "service",
+  summary: "Fixture action",
+  createdAt: "2026-11-26T00:00:00Z",
+  service: "caddy",
+  caddyfile: node.caddyfile,
+};
+const props = {
+  node,
+  lang: "vi",
+  onError: vi.fn(),
+  onDirty: vi.fn(),
+  onNavigate: vi.fn(),
+};
+afterEach(cleanup);
+beforeEach(() => {
+  vi.clearAllMocks();
+  call.mockImplementation(async (command) =>
+    command === "list_remote_tasks" ? [] : task,
+  );
+});
+describe("remote operations require review and confirmation", () => {
+  it("does not stop Caddy before the explicit confirmation", async () => {
+    render(<Management {...props} page="service" />);
+    const stop = screen.getByRole("button", { name: "Stop" });
+    await waitFor(() => expect(stop.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(stop);
+    expect(
+      call.mock.calls.some(([command]) => command === "service_action"),
+    ).toBe(false);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Xác nhận",
+      }),
+    );
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("service_action", {
+        id: node.id,
+        action: "stop",
+        confirm: true,
+      }),
+    );
+  });
+  it("requires a validated diff before applying a Domain", async () => {
+    call.mockImplementation(async (command) => {
+      if (command === "load_configuration")
+        return {
+          main: node.caddyfile,
+          root: "/etc/caddy",
+          checksum: "fixture-checksum",
+          documents: [{ path: node.caddyfile, content: "", checksum: "empty" }],
+          sites: [],
+        };
+      if (command === "prepare_change")
+        return {
+          token: "fixture-preview",
+          summary: "add",
+          diff: "+ a.test {\n+ reverse_proxy 127.0.0.1:3000\n+ }",
+          validation: "Valid",
+        };
+      if (command === "list_remote_tasks") return [];
+      return task;
+    });
+    render(<Management {...props} page="domains" />);
+    const add = screen.getByRole("button", { name: "Thêm Domain" });
+    await waitFor(() => expect(add.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(add);
+    fireEvent.change(screen.getByLabelText("Domain / Subdomain"), {
+      target: { value: "a.test" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate & Xem Diff" }),
+    );
+    await screen.findByText("Xác nhận cấu hình");
+    expect(
+      call.mock.calls.some(([command]) => command === "apply_change"),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận áp dụng" }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("apply_change", {
+        token: "fixture-preview",
+        mode: "reload",
+        confirm: true,
+      }),
+    );
+  });
+  it("does not download an update before consent and does not bypass a signature error", async () => {
+    call.mockRejectedValue({ message: "Signature verification failed" });
+    render(
+      <UpdateDialog
+        lang="en"
+        update={{
+          available: true,
+          current: "0.2.0",
+          version: "0.3.0",
+          notes: "Fixture release",
+          token: "fixture-update",
+          message: "Available",
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+    await screen.findByText("Signature verification failed");
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith("install_update", {
+      token: "fixture-update",
+      confirm: true,
+    });
+  });
+});

@@ -1,0 +1,3 @@
+[windows/package.json](windows/package.json) → "version": "0.1.0"
+[windows/src-tauri/tauri.conf.json](windows/src-tauri/tauri.conf.json) → "version": "0.1.0"
+[windows/src-tauri/Cargo.toml](windows/src-tauri/Cargo.toml) → version = "0.1.0" trong [package]

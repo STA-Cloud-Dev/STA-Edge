@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "STA Proxy Manager",
+  "version": "0.1.0",
+  "identifier": "vn.stacloud.proxy-manager",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "STA Proxy Manager",
+        "width": 1380,
+        "height": 900,
+        "minWidth": 840,
+        "minHeight": 620,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ipc: http://ipc.localhost; script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "STA Cloud",
+    "shortDescription": "Secure SSH and Caddy infrastructure manager",
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "nsis": {
+        "displayLanguageSelector": false,
+        "languages": ["English"],
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "windows": {
+        "installMode": "passive"
+      },
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYxNkMwN0Q1MEI0ODI4RkMKUldUOEtFZ0wxUWRzOFJSQ0hQdmhoelFtQXJJa2VncEFETmN3NnJMblRpY29zejMvY2FvVCtmWGsK",
+      "endpoints": [
+        "https://github.com/STA-Cloud-Dev/STA-Edge/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
