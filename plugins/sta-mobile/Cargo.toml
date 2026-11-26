@@ -1,6 +1,6 @@
 [package]
 name = "tauri-plugin-sta-mobile"
-version = "0.1.0"
+version = "0.1.1"
 authors = [ "STA Cloud" ]
 description = ""
 edition = "2024"

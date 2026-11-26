@@ -4,6 +4,7 @@ mod android_updates;
 mod app_lock;
 mod caddy_parser;
 mod certbot;
+mod certificate_delete;
 mod commands;
 mod configuration;
 mod database;
@@ -96,6 +97,7 @@ pub fn run() {
                 management::list_certificates,
                 management::renew_certificates,
                 management::issue_certificate,
+                management::delete_certificate,
                 management::list_remote_tasks,
                 management::recover_task,
                 management::list_backups,

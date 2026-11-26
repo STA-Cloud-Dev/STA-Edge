@@ -123,6 +123,7 @@ const running = (status: string) =>
     "stopping_caddy",
     "starting_caddy",
     "renewing_ssl",
+    "deleting_certificate",
     "installing_package",
   ].includes(status);
 
@@ -230,8 +231,10 @@ export function Management({
     if (
       activeTask &&
       !result.some((t) => t.info.id === activeTask && running(t.status))
-    )
+    ) {
       setActiveTask(null);
+      if (page === "certbot") await loadCertificates();
+    }
   }
   async function loadBackups() {
     if (!node) return;
@@ -765,6 +768,34 @@ export function Management({
                         }
                       >
                         Dry Run
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() =>
+                          setConfirm({
+                            title: words(
+                              "Xóa chứng chỉ SSL",
+                              "Delete SSL certificate",
+                            ),
+                            body: words(
+                              `Node: ${node.name} (${node.host}). Xóa chứng chỉ ${c.name}? Caddy sẽ tạm dừng rồi chạy lại nếu trước đó đang chạy. Chứng chỉ đang được Caddy sử dụng sẽ không được xóa; hãy sửa TLS trong Domain/Caddyfile trước. Tác vụ tạo backup mã hóa và khôi phục khi lỗi. Xóa không đồng nghĩa thu hồi chứng chỉ.`,
+                              `Node: ${node.name} (${node.host}). Delete ${c.name}? Caddy will stop temporarily and start again if previously running. Remove any Caddy TLS references first. An encrypted backup is created for recovery on failure. Deletion does not revoke the certificate.`,
+                            ),
+                            action: async () => {
+                              await started(
+                                await invoke<TaskInfo>("delete_certificate", {
+                                  id: node.id,
+                                  certificate: c.name,
+                                  confirm: true,
+                                }),
+                              );
+                            },
+                          })
+                        }
+                      >
+                        <Trash2 size={14} />
+                        {words("Xóa chứng chỉ", "Delete certificate")}
                       </Button>
                     </div>
                   </section>

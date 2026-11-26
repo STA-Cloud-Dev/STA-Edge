@@ -49,6 +49,49 @@ beforeEach(() => {
   );
 });
 describe("remote operations require review and confirmation", () => {
+  it("requires confirmation before deleting a certificate", async () => {
+    call.mockImplementation(async (command) => {
+      if (command === "list_certificates")
+        return [
+          {
+            name: "fixture.test",
+            domains: ["fixture.test"],
+            expiration: "2027-01-01",
+            certificatePath: "/etc/letsencrypt/live/fixture.test/fullchain.pem",
+            privateKeyPath: "/etc/letsencrypt/live/fixture.test/privkey.pem",
+            authenticator: "webroot",
+          },
+        ];
+      if (command === "list_remote_tasks") return [];
+      return task;
+    });
+    render(<Management {...props} page="certbot" />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Xóa chứng chỉ" }),
+    );
+    expect(
+      call.mock.calls.some(([command]) => command === "delete_certificate"),
+    ).toBe(false);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Hủy" }),
+    );
+    expect(
+      call.mock.calls.some(([command]) => command === "delete_certificate"),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Xóa chứng chỉ" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Xác nhận",
+      }),
+    );
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("delete_certificate", {
+        id: node.id,
+        certificate: "fixture.test",
+        confirm: true,
+      }),
+    );
+  });
   it("allows dismissing or retrying after Android opens its installer", async () => {
     vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 Android",

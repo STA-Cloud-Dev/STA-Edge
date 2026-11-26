@@ -1,5 +1,11 @@
 # Domain, Caddyfile, Caddy và Certbot — Windows/Android 0.1.0
 
+## Xóa chứng chỉ Certbot
+
+Trong SSL/Certbot, chọn Xóa chứng chỉ và xác nhận tên chứng chỉ/Node. Tác vụ chạy độc lập trên VPS: kiểm tra Caddyfile đã adapt (bao gồm import), từ chối nếu còn tham chiếu chứng chỉ, tạo backup mã hóa và kiểm tra giải mã trước khi dừng Caddy. Sau đó chạy `certbot delete --non-interactive --cert-name`, xác minh đã xóa, validate Caddy và khởi động lại nếu trước đó đang chạy. Caddy vốn đã dừng được giữ nguyên. Thất bại sau khi bắt đầu xóa sẽ khôi phục chứng chỉ từ backup và thử phục hồi Caddy; nếu không phục hồi được, trạng thái là critical. Xem kết quả trong Task Manager; danh sách chứng chỉ được tải lại khi tác vụ kết thúc.
+
+Backup chọn lọc live/archive/renewal được giữ trong task directory ở `/var/lib/sta-proxy-manager/tasks/<id>/certificate.tar.enc`, khóa root-only bên cạnh. Đây là backup phục hồi khi tác vụ lỗi, không phải bản export portable. Thao tác này không thu hồi chứng chỉ tại CA, không sửa Domain/Caddyfile và không xóa cấu hình Cloudflare chung. Cần Bash, tar, OpenSSL, Certbot và Caddy trên VPS.
+
 ## Quyền trên VPS
 
 Các thao tác quản trị dùng SSH đã xác minh Host Key, với root hoặc sudo. Có thể nhập Sudo Password riêng trong form Node, gồm cả khi SSH dùng private key. Nếu để trống, ứng dụng dùng passwordless sudo; không chỉnh sudoers. Password đi qua stdin, không đưa vào command line.

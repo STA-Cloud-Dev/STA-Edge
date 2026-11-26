@@ -17,6 +17,129 @@ struct Fixture {
     shell: String,
     bash: PathBuf,
 }
+
+fn deletion_fixture() -> (Fixture, TaskScripts) {
+    let fixture = Fixture::new();
+    fixture.write("etc/letsencrypt/live/fixture/cert.pem", "certificate");
+    fixture.write("etc/letsencrypt/archive/fixture/cert1.pem", "certificate");
+    fixture.write(
+        "etc/letsencrypt/renewal/fixture.conf",
+        "authenticator = webroot\n",
+    );
+    fixture.write("bin/certbot", r#"#!/bin/sh
+echo "$*" >> "$STA_TEST_ROOT/certbot-args"
+test "$1" = delete || exit 1
+rm -rf "$STA_TEST_ROOT/etc/letsencrypt/live/fixture" "$STA_TEST_ROOT/etc/letsencrypt/archive/fixture"
+rm -f "$STA_TEST_ROOT/etc/letsencrypt/renewal/fixture.conf"
+test ! -f "$STA_TEST_ROOT/fail-delete"
+"#);
+    fixture.write(
+        "bin/caddy",
+        r#"#!/bin/sh
+if test "$1" = adapt; then cat "$STA_TEST_ROOT/etc/caddy/Caddyfile"; exit 0; fi
+test ! -f "$STA_TEST_ROOT/fail-validation"
+"#,
+    );
+    let scripts = crate::certificate_delete::scripts(&fixture.node(), "fixture").unwrap();
+    (fixture, scripts)
+}
+
+#[test]
+fn certificate_deletion_stops_then_restores_running_caddy() {
+    let (fixture, scripts) = deletion_fixture();
+    fixture.install(&scripts);
+    let result = fixture.execute(&scripts);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(fixture.task_status(&scripts), "succeeded");
+    assert_eq!(fixture.read("state"), "active");
+    let actions = fixture.read("service-actions");
+    assert!(actions.find("stop\n").unwrap() < actions.find("start\n").unwrap());
+    assert!(!fixture.dir.join("etc/letsencrypt/live/fixture").exists());
+    assert!(fixture
+        .read("certbot-args")
+        .contains("delete --non-interactive --cert-name fixture"));
+}
+
+#[test]
+fn certificate_deletion_failure_recovers_certificate_and_caddy() {
+    let (fixture, scripts) = deletion_fixture();
+    fixture.write("fail-delete", "");
+    fixture.install(&scripts);
+    assert!(!fixture.execute(&scripts).status.success());
+    assert_eq!(fixture.task_status(&scripts), "failed");
+    assert_eq!(
+        fixture.read("etc/letsencrypt/live/fixture/cert.pem"),
+        "certificate"
+    );
+    assert_eq!(
+        fixture.read("etc/letsencrypt/archive/fixture/cert1.pem"),
+        "certificate"
+    );
+    assert_eq!(fixture.read("state"), "active");
+}
+
+#[test]
+fn certificate_deletion_refuses_in_use_certificate_before_stopping_caddy() {
+    let (fixture, scripts) = deletion_fixture();
+    fixture.write(
+        "etc/caddy/Caddyfile",
+        &fixture.rewrite("/etc/letsencrypt/live/fixture/fullchain.pem"),
+    );
+    fixture.install(&scripts);
+    assert!(!fixture.execute(&scripts).status.success());
+    assert!(!fixture.read("service-actions").contains("stop\n"));
+    assert!(fixture.read("certbot-args").is_empty());
+    assert_eq!(fixture.read("state"), "active");
+}
+
+#[test]
+fn certificate_deletion_preserves_originally_stopped_caddy() {
+    let (fixture, scripts) = deletion_fixture();
+    fixture.write("state", "inactive");
+    fixture.install(&scripts);
+    assert!(fixture.execute(&scripts).status.success());
+    assert_eq!(fixture.read("state"), "inactive");
+    assert!(!fixture.read("service-actions").contains("start\n"));
+}
+
+#[test]
+fn certificate_deletion_restart_failure_is_critical_and_keeps_recovery_backup() {
+    let (fixture, scripts) = deletion_fixture();
+    fixture.write("fail-start", "");
+    fixture.install(&scripts);
+    assert!(!fixture.execute(&scripts).status.success());
+    assert_eq!(fixture.task_status(&scripts), "critical");
+    assert_eq!(
+        fixture.read("etc/letsencrypt/live/fixture/cert.pem"),
+        "certificate"
+    );
+    assert_eq!(fixture.read("state"), "inactive");
+}
+
+#[test]
+fn certificate_deletion_stop_failure_never_deletes_certificate() {
+    let (fixture, scripts) = deletion_fixture();
+    fixture.write("fail-stop", "");
+    fixture.install(&scripts);
+    assert!(!fixture.execute(&scripts).status.success());
+    assert!(fixture.read("certbot-args").is_empty());
+    assert_eq!(
+        fixture.read("etc/letsencrypt/live/fixture/cert.pem"),
+        "certificate"
+    );
+    assert_eq!(fixture.read("state"), "active");
+}
+
+#[test]
+fn certificate_deletion_rejects_shell_injection() {
+    let fixture = Fixture::new();
+    assert!(crate::certificate_delete::scripts(&fixture.node(), "../other").is_err());
+    assert!(crate::certificate_delete::scripts(&fixture.node(), "a;reboot").is_err());
+}
 impl Fixture {
     fn new() -> Self {
         let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.tools/qa");

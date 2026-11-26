@@ -150,6 +150,29 @@ pub async fn issue_certificate(
     Ok(info)
 }
 #[tauri::command]
+pub async fn delete_certificate(
+    state: State<'_, AppState>,
+    id: String,
+    certificate: String,
+    confirm: bool,
+) -> Result<tasks::TaskInfo> {
+    confirmed(confirm)?;
+    let _workspace = state.workspace.lock().await;
+    let node = state.node(&id)?;
+    let remote = Remote::open(&state, &node).await?;
+    let info = crate::certificate_delete::delete(&remote, &node, &certificate).await?;
+    state.log(
+        Some(&node),
+        "certbot.delete_started",
+        "WARNING",
+        &format!(
+            "Confirmed certificate deletion {certificate}; task {}.",
+            info.id
+        ),
+    )?;
+    Ok(info)
+}
+#[tauri::command]
 pub async fn list_remote_tasks(
     state: State<'_, AppState>,
     id: String,

@@ -2,6 +2,8 @@
 
 Android uses the same React UI and Rust modules as Windows; it does not fork SSH/Caddy/Cloud logic. `apk/src-tauri/Cargo.toml` points its library to `windows/src-tauri/src/lib.rs`. The Android bridge in `plugins/sta-mobile` provides Android Keystore AES-GCM, Storage Access Framework key selection and a verified local APK installer.
 
+MainActivity applies Android system bar, display cutout and keyboard insets to the native content root. The entire WebView, including fixed navigation, the Node selector and modal dialogs, stays inside that area. This handles Android 15+ edge-to-edge enforcement without hardcoded status/navigation bar heights. Device visual verification is still required.
+
 ## Build
 
 Run `install-package.bat` to prepare Windows and Android tools, then `build-apk.bat`. The build also prepares missing tools automatically. Base prerequisites: Node/npm and Rust MSVC/rustup. The installer downloads portable 7-Zip, LLVM, Microsoft CRT/SDK, JDK 21, Android SDK 36, build-tools 36.0.0, platform-tools and NDK 27.2.12479018; adds rustfmt/clippy and the Rust Android target. No Visual Studio Build Tools required. Downloads use official publishers and checksum verification. Android SDK licenses are accepted during installation. Existing tools are reused. Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME`, or use the local `.tools` defaults. A configured JAVA_HOME must point to JDK 21. `scripts/build-android.ps1 -CheckOnly` verifies the prerequisites without downloading.

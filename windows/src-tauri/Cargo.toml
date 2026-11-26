@@ -1,6 +1,6 @@
 [package]
 name = "sta-proxy-manager"
-version = "0.1.0"
+version = "0.1.1"
 description = "STA Proxy Manager for Windows"
 authors = ["STA Cloud"]
 edition = "2021"

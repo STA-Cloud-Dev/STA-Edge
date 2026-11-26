@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Confirmed Certbot deletion with encrypted recovery backup, refusal of Caddy TLS references, stop/start verification and automatic recovery on failure.
+- Android native insets for status/navigation bars, display cutouts and keyboard; keeps Node navigation and dialogs within the usable screen.
+
 ## 0.1.0 — Windows + Android
 
 This initial-release work keeps version 0.1.0 for both platforms, as requested; prior development notes calling it 0.2 were not published as a release.

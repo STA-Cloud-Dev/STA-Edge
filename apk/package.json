@@ -1,13 +1,13 @@
 {
-  "name": "sta-proxy-manager-android",
-  "private": true,
-  "version": "0.1.0",
-  "type": "module",
-  "scripts": {
-    "build": "npm --prefix ../windows run build -- --outDir ../apk/dist",
-    "tauri": "node ../windows/node_modules/@tauri-apps/cli/tauri.js",
-    "android:init": "npm run tauri -- android init",
-    "android:dev": "npm run tauri -- android dev",
-    "android:build": "npm run tauri -- android build --apk"
-  }
+    "name":  "sta-proxy-manager-android",
+    "private":  true,
+    "version":  "0.1.1",
+    "type":  "module",
+    "scripts":  {
+                    "build":  "npm --prefix ../windows run build -- --outDir ../apk/dist",
+                    "tauri":  "node ../windows/node_modules/@tauri-apps/cli/tauri.js",
+                    "android:init":  "npm run tauri -- android init",
+                    "android:dev":  "npm run tauri -- android dev",
+                    "android:build":  "npm run tauri -- android build --apk"
+                }
 }

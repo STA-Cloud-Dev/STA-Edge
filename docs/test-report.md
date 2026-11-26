@@ -2,7 +2,14 @@
 
 Ngày 26/11/2026. Tất cả artifact đợt này giữ version 0.1.0 theo yêu cầu chủ dự án.
 
-## Kết quả
+## Kiểm tra bổ sung 27/11/2026 — xóa SSL và vùng an toàn Android
+
+- Rust fmt/Clippy `-D warnings` pass; 51 tests pass, 4 opt-in tests ignored.
+- 7 test xóa chứng chỉ mới dùng filesystem riêng, Certbot/systemctl/Caddy stubs và OpenSSL thật: thành công, chứng chỉ đang được dùng, khôi phục khi Certbot lỗi, stop/start lỗi, giữ dịch vụ vốn đã dừng và từ chối input không hợp lệ. Không thao tác trên VPS thật.
+- Frontend: 9 tests pass; TypeScript/Vite build pass. Xóa yêu cầu xác nhận và cho phép hủy trước khi gọi backend.
+- Gradle `:app:compileArm64ReleaseKotlin` pass cho xử lý system bar/cutout/IME insets; không chạy Rust build ở bước kiểm tra Kotlin này. Chưa kiểm tra bố cục trên thiết bị Android thật, chưa build lại bộ cài EXE/APK cho thay đổi này.
+
+## Kết quả build ngày 26/11/2026
 
 - Rust: cargo fmt/clippy -D warnings pass; 44 tests pass, 4 opt-in tests ignored trong suite mặc định.
 - Frontend: TypeScript/Vite build pass, 8 tests pass, npm audit không báo vulnerability.
