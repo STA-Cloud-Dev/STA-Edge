@@ -15,6 +15,8 @@ pub struct AppState {
     pub local_path: PathBuf,
     pub plans: Mutex<HashMap<String, crate::configuration::Plan>>,
     pub editor_dirty: std::sync::atomic::AtomicBool,
+    pub app_lock: Mutex<crate::app_lock::LockState>,
+    pub lock_auth: tokio::sync::Mutex<()>,
 }
 impl AppState {
     pub fn new(db: Connection) -> Result<Self> {
@@ -29,6 +31,8 @@ impl AppState {
             local_path: PathBuf::new(),
             plans: Mutex::new(HashMap::new()),
             editor_dirty: std::sync::atomic::AtomicBool::new(false),
+            app_lock: Mutex::new(crate::app_lock::LockState::default()),
+            lock_auth: tokio::sync::Mutex::new(()),
         })
     }
     pub fn node(&self, id: &str) -> Result<Node> {

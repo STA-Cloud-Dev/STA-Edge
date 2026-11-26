@@ -27,14 +27,21 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "STA Cloud",
     "shortDescription": "Secure SSH and Caddy infrastructure manager",
-    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
     "windows": {
       "nsis": {
         "displayLanguageSelector": false,
-        "languages": ["English"],
+        "languages": [
+          "English"
+        ],
         "installMode": "currentUser"
       },
       "webviewInstallMode": {
@@ -52,7 +59,8 @@
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYxNkMwN0Q1MEI0ODI4RkMKUldUOEtFZ0wxUWRzOFJSQ0hQdmhoelFtQXJJa2VncEFETmN3NnJMblRpY29zejMvY2FvVCtmWGsK",
       "endpoints": [
         "https://github.com/STA-Cloud-Dev/STA-Edge/releases/latest/download/latest.json"
-      ]
+      ],
+      "requireSignedVersion": true
     }
   }
 }

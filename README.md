@@ -1,6 +1,10 @@
 # STA Proxy Manager
 
-Ứng dụng Windows quản lý hạ tầng Caddy qua SSH, viết bằng Rust + Tauri 2 + React/TypeScript. Source Windows nằm trong `windows/`. Dùng icon gốc trong `logo/`.
+Ứng dụng Windows quản lý hạ tầng Caddy qua SSH, viết bằng Rust + Tauri 2 + React/TypeScript. Source Windows nằm trong `windows/`, Android trong `apk/`, dùng chung Rust/React. Dùng icon gốc trong `logo/`.
+
+## Version Windows / Android
+
+Cả hai nền tảng hiện là **0.1.0**. Mở `check-version.bat`: 1 giữ nguyên, 2 đổi đồng thời các file cấu hình và versionCode, 0 thoát. `verwindows.txt` / `verapk.txt` chỉ chứa version hiện tại. Xem [versioning](docs/versioning.md).
 
 ## Build EXE
 
@@ -13,9 +17,9 @@ build-exe.bat
 Kết quả sau khi build thành công:
 
 ```text
-output/STA-Proxy-Manager-Windows-x64-V0-2-0.exe
-output/STA-Proxy-Manager-Windows-x64-Setup-V0-2-0.exe
-output/STA-Proxy-Manager-Windows-x64-Setup-V0-2-0.exe.sig
+output/STA-Proxy-Manager-Windows-x64-V0-1-0.exe
+output/STA-Proxy-Manager-Windows-x64-Setup-V0-1-0.exe
+output/STA-Proxy-Manager-Windows-x64-Setup-V0-1-0.exe.sig
 output/latest.json
 output/SHA256SUMS.txt
 output/build.log
@@ -33,7 +37,7 @@ Cần Node.js 22.12+ hoặc bản mới tương thích Vite, Rust stable MSVC, r
 
 **Không yêu cầu cài Visual Studio Build Tools.** Bộ build dùng LLVM portable + Microsoft CRT/Windows SDK từ các nguồn chính thức, đặt riêng trong `.tools/`. `scripts/setup-portable.ps1` tải và giải nén các thành phần này; không chạy trình cài LLVM hoặc sửa thiết lập hệ thống. Lần chuẩn bị đầu cần Internet và 7-Zip để giải nén LLVM. Microsoft SDK/CRT có điều khoản cấp phép được xwin chấp nhận khi chuẩn bị. WebView2 cần để chạy app; Setup NSIS có bootstrapper WebView2.
 
-## Chức năng bản Windows 0.2
+## Chức năng bản Windows 0.1.0
 
 - Dashboard từ dữ liệu thật, không có dữ liệu mẫu trong Release.
 - Node: thêm/sửa/xóa/nhân bản metadata, tìm kiếm, lọc, bật/tắt kết nối.
@@ -50,7 +54,7 @@ Cần Node.js 22.12+ hoặc bản mới tương thích Vite, Rust stable MSVC, r
 - Lịch sử cục bộ, dark/light/system theme, tiếng Việt/English.
 - Workspace Local hoặc Cloud: MySQL, MariaDB (cùng driver MySQL), PostgreSQL. Lưu tự động sau thay đổi, Save Cloud, nút Đồng bộ, kiểm tra revision chống ghi đè.
 
-Cloud Workspace dùng cùng database và Workspace ID để chia sẻ giữa các thiết bị. Bản này là Windows; Android chưa được triển khai. Cấu trúc payload Cloud có version để bản Android sau này có thể dùng chung.
+Cloud Workspace dùng cùng database và Workspace ID để chia sẻ giữa các thiết bị. Bản này là Windows; Android dùng chung Rust/React, có project trong `apk`; xem hướng dẫn build và trạng thái kiểm chứng. Cấu trúc payload Cloud có version để bản Android sau này có thể dùng chung.
 
 ## Workspace
 
@@ -68,6 +72,10 @@ Mỗi sửa đổi tự Save Cloud với optimistic locking. Nút **Đồng bộ
 
 Kết nối Cloud không tự tải cấu hình Local lên: Workspace Cloud mới bắt đầu rỗng, Workspace có sẵn tải dữ liệu đã lưu. Không xóa Local khi chuyển sang Cloud.
 
+## Android APK
+
+Chạy `build-apk.bat`; xem [hướng dẫn Android](apk/README.md). Cập nhật tải trong app và mở Android installer, không mở browser. Giữ package ID/khóa ký để giữ database và Keystore; không gỡ app trước khi update. Source cùng version 0.1.0 với Windows.
+
 ## Tài liệu và giới hạn
 
 - [Thao tác quản trị và giới hạn](docs/operations.md)
@@ -77,4 +85,13 @@ Kết nối Cloud không tự tải cấu hình Local lên: Workspace Cloud mớ
 - [Báo cáo kiểm tra](docs/test-report.md)
 - [Tiến trình và phần tiếp theo](docs/progress.md)
 
-Bản 0.2 mở các luồng quản trị thực tế, chưa hoàn thành toàn bộ 32 mục đặc tả. Android, terminal PTY, auto-renew schedule manager, cấp mới DNS-01/Cloudflare, DNS/HTTPS health checks đầy đủ, install/update package và App Lock vẫn còn trong lộ trình. Có giới hạn an toàn cho import graph và cú pháp Caddy nâng cao. Chưa thực hiện ghi cấu hình hoặc Renew trên VPS production của người dùng.
+Bản 0.1.0 mở các luồng quản trị thực tế, chưa hoàn thành toàn bộ 32 mục đặc tả. Đã thêm Android project/bridge, cấp mới DNS-01 Cloudflare, DNS/HTTP/HTTPS/TLS checks, Debian/Ubuntu package install/update và App Lock. Terminal PTY, auto-renew schedule manager và các giới hạn nâng cao vẫn trong lộ trình. Có giới hạn an toàn cho import graph và cú pháp Caddy nâng cao. Chưa thực hiện ghi cấu hình hoặc Renew trên VPS production của người dùng.
+
+
+## Android APK
+
+Chạy `build-apk.bat`. Điều kiện SDK/JDK/NDK, ký APK và update giữ dữ liệu: [apk/README.md](apk/README.md). Đầu ra `output/STA-Proxy-Manager-Android-arm64-V0-1-0.apk`, `.sig`, `latest-android.json`. Không bật Developer Mode Windows khi dùng fallback copy thư viện.
+
+## Tính năng bổ sung 0.1.0
+
+Có Cloudflare DNS-01/wildcard issuance, DNS/HTTP/HTTPS/TLS health reports, Package Manager Debian/Ubuntu và App Lock. Domain mới dùng từng block riêng với dòng `#`, indent hai dấu cách theo mẫu chủ dự án. Không tự chuyển lại cấu trúc file cấu hình cũ.

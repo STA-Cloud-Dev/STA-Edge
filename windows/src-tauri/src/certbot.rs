@@ -86,6 +86,13 @@ pub struct Issue {
     pub email: String,
     pub challenge: String,
     pub webroot: Option<String>,
+    #[serde(default)]
+    pub cloudflare_token: zeroize::Zeroizing<String>,
+    #[serde(default = "default_propagation")]
+    pub propagation_seconds: u32,
+}
+fn default_propagation() -> u32 {
+    30
 }
 
 pub async fn renew(remote: &Remote, node: &Node, request: &Renewal) -> Result<TaskInfo> {
@@ -142,21 +149,14 @@ pub async fn renew(remote: &Remote, node: &Node, request: &Renewal) -> Result<Ta
 }
 
 pub async fn issue(remote: &Remote, node: &Node, request: &Issue) -> Result<TaskInfo> {
-    let version = remote.checked("certbot --version\n").await?;
-    let version = version
-        .split_whitespace()
-        .find_map(|s| semver::Version::parse(s).ok())
-        .ok_or_else(|| AppError::new("Cannot determine Certbot version."))?;
-    if version < semver::Version::new(3, 2, 0) {
-        return Err(AppError::new("Safe issuance without persisting temporary hooks requires Certbot 3.2+. Existing certificates can still be renewed."));
-    }
+    remote.checked("certbot --version\n").await?;
     if !valid_name(&request.name)
         || request.domains.is_empty()
         || request.domains.len() > 50
-        || request
-            .domains
-            .iter()
-            .any(|d| !crate::caddy_parser::valid_domain(d) || d.contains('*'))
+        || request.domains.iter().any(|d| {
+            !crate::caddy_parser::valid_domain(d)
+                || d.contains('*') && request.challenge != "dns-cloudflare"
+        })
     {
         return Err(AppError::new("Enter a valid certificate name and non-wildcard domains. Wildcards require an existing DNS-01 renewal configuration."));
     }
@@ -174,15 +174,39 @@ pub async fn issue(remote: &Remote, node: &Node, request: &Issue) -> Result<Task
             "Certificate name already exists. Use Renew instead.",
         ));
     }
-    let challenge=match request.challenge.as_str(){"standalone"=>"--standalone".into(),"webroot"=>{let path=request.webroot.as_deref().unwrap_or("");if !path.starts_with('/')||path.split('/').any(|s|s=="..")||path.chars().any(char::is_control){return Err(AppError::new("Provide a valid absolute Webroot path."));}format!("--webroot --webroot-path {}",q(path))},_=>return Err(AppError::new("Use Standalone or Webroot. Existing DNS-01 certificates can be renewed using their installed provider plugin."))};
+    let challenge = match request.challenge.as_str() {
+        "standalone" => "--standalone".into(),
+        "webroot" => {
+            let path = request.webroot.as_deref().unwrap_or("");
+            if !path.starts_with('/')
+                || path.split('/').any(|s| s == "..")
+                || path.chars().any(char::is_control)
+            {
+                return Err(AppError::new("Provide a valid absolute Webroot path."));
+            }
+            format!("--webroot --webroot-path {}", q(path))
+        }
+        "dns-cloudflare" => {
+            validate_cf_token(&request.cloudflare_token, request.propagation_seconds)?;
+            let plugins = remote.checked("certbot plugins --text\n").await?;
+            if !plugins.contains("dns-cloudflare") {
+                return Err(AppError::new("Install python3-certbot-dns-cloudflare from Package Manager before DNS-01 issuance."));
+            }
+            format!("--dns-cloudflare --dns-cloudflare-credentials {} --dns-cloudflare-propagation-seconds {}",q(&format!("/run/sta-cloudflare/{}.ini",request.name)),request.propagation_seconds)
+        }
+        _ => {
+            return Err(AppError::new(
+                "Choose Standalone, Webroot or DNS-01 Cloudflare.",
+            ))
+        }
+    };
     let domains = request
         .domains
         .iter()
         .map(|d| format!(" -d {}", q(d)))
         .collect::<String>();
     let command=format!("certbot certonly --non-interactive --agree-tos --email {} --cert-name {} {challenge}{domains}",q(&request.email),q(&request.name));
-    launch(
-        remote,
+    let mut scripts = build_scripts(
         node,
         vec![(
             request.name.clone(),
@@ -191,8 +215,89 @@ pub async fn issue(remote: &Remote, node: &Node, request: &Issue) -> Result<Task
         )],
         false,
         "issue",
+    )?;
+    if request.challenge == "dns-cloudflare" {
+        let path = format!("/run/sta-cloudflare/{}.ini", request.name);
+        let token = zeroize::Zeroizing::new(format!(
+            "dns_cloudflare_api_token = {}\n",
+            request.cloudflare_token.as_str()
+        ));
+        let setup = zeroize::Zeroizing::new(cloudflare_setup(&path, &token));
+        // Encrypt from the SSH stdin stream; do not leave the token in a task script.
+        scripts.extra.push_str(&format!(
+            "exec 8>{}/operation.lock\nflock -n 8 || exit 43\n{}\nflock -u 8\n",
+            tasks::ROOT,
+            setup.as_str()
+        ));
+        scripts.body = scripts.body.replacen(
+            "command -v certbot >/dev/null || exit 47",
+            "command -v certbot >/dev/null || exit 47\n/bin/sh /etc/letsencrypt/renewal-hooks/pre/00-sta-cloudflare-decrypt",
+            1,
+        );
+        scripts
+            .recovery
+            .push_str(&format!("rm -f -- {}\n", q(&path)));
+    }
+    scripts.recovery.push_str("rm -f -- \"$TASK/run.sh\"\n");
+    let result = tasks::launch(
+        remote,
+        &scripts.info,
+        &scripts.body,
+        &scripts.recovery,
+        &scripts.extra,
     )
-    .await
+    .await;
+    zeroize::Zeroize::zeroize(&mut scripts.body);
+    zeroize::Zeroize::zeroize(&mut scripts.extra);
+    result
+}
+pub(crate) fn cloudflare_setup(path: &str, credentials: &str) -> String {
+    let base = "/etc/letsencrypt/sta-cloudflare";
+    let filename = path.rsplit('/').next().unwrap();
+    let encrypted = format!("{base}/{filename}.enc");
+    let pre = format!(
+        r#"#!/bin/sh
+set -eu
+umask 077
+case "$(stat -f -c %T /run)" in tmpfs|ramfs) :;; *) echo '/run must be a volatile filesystem for DNS credentials' >&2; exit 1;; esac
+mkdir -p /run/sta-cloudflare
+chmod 700 /run/sta-cloudflare
+for encrypted in {base}/*.ini.enc; do
+  test -f "$encrypted" || continue
+  target=/run/sta-cloudflare/$(basename "${{encrypted%.enc}}")
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:{base}/credentials.key -in "$encrypted" -out "$target.tmp"
+  chmod 600 "$target.tmp"
+  mv -f "$target.tmp" "$target"
+done
+"#
+    );
+    let post = format!(
+        r#"#!/bin/sh
+set -eu
+for encrypted in {base}/*.ini.enc; do
+  test -f "$encrypted" || continue
+  target=/run/sta-cloudflare/$(basename "${{encrypted%.enc}}")
+  rm -f -- "$target" "$target.tmp"
+done
+"#
+    );
+    let pre_path = "/etc/letsencrypt/renewal-hooks/pre/00-sta-cloudflare-decrypt";
+    let post_path = "/etc/letsencrypt/renewal-hooks/post/zz-sta-cloudflare-cleanup";
+    format!("mkdir -p {base} /etc/letsencrypt/renewal-hooks/pre /etc/letsencrypt/renewal-hooks/post\nchmod 700 {base}\nif test ! -f {base}/credentials.key; then openssl rand -hex 32 > {base}/credentials.key.tmp; chmod 600 {base}/credentials.key.tmp; mv {base}/credentials.key.tmp {base}/credentials.key; fi\nchmod 600 {base}/credentials.key\nprintf '%s' '{}' | base64 -d | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass file:{base}/credentials.key -out {}\nactual=$(openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass file:{base}/credentials.key -in {} | sha256sum | cut -d ' ' -f1)\ntest \"$actual\" = '{}' || exit 48\nchmod 600 {}\nmv -f {} {}\n{}{}chmod 700 {} {}\n",crate::configuration::encode(credentials),q(&format!("{encrypted}.pending")),q(&format!("{encrypted}.pending")),crate::configuration::digest(credentials),q(&format!("{encrypted}.pending")),q(&format!("{encrypted}.pending")),q(&encrypted),tasks::write_file(pre_path,&pre),tasks::write_file(post_path,&post),q(pre_path),q(post_path))
+}
+pub fn validate_cf_token(token: &str, seconds: u32) -> Result<()> {
+    if token.len() < 20
+        || token.len() > 256
+        || !token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        || !(10..=600).contains(&seconds)
+    {
+        return Err(AppError::new(
+            "Enter a valid Cloudflare API Token and propagation delay 10–600 seconds.",
+        ));
+    }
+    Ok(())
 }
 
 async fn launch(
@@ -323,6 +428,12 @@ fingerprint() {{
     for (name, command, stop) in commands {
         let cert = format!("/etc/letsencrypt/live/{name}/cert.pem");
         let stop_flag = if stop { "1" } else { "0" };
+        if kind == "issue" && stop {
+            // Before Certbot 3.2 directory hooks do not run for certonly. An issuance
+            // always attempts ACME, so invoke our pre-step directly without persisting
+            // CLI hook paths into the certificate's future renewal configuration.
+            body.push_str("/bin/sh \"$TASK/pre.sh\"\n");
+        }
         body.push_str(&format!("echo {}\nbefore=$(fingerprint {})\nrm -f \"$TASK/pre-failed\"\nprintf renewing_ssl > \"$TASK/status\"\nrc=0\nSTA_PROXY_STOP={stop_flag} {command} || rc=$?\nafter=$(fingerprint {})\ntotal=$((total+1))\nif test \"$before\" != \"$after\" && test -n \"$after\"; then changed=$((changed+1)); fi\nif test \"$rc\" != 0 || test -z \"$after\" || test -f \"$TASK/pre-failed\"; then failed=$((failed+1)); fi\nprintf '%s|%s|%s|%s\\n' {} \"$rc\" \"$before\" \"$after\" >> \"$TASK/renewal-history\"\n/bin/sh \"$TASK/recover.sh\" hook || exit 1\ntest ! -f \"$TASK/recovery-failed\" || exit 1\n",q(&format!("Certificate: {name}")),q(&cert),q(&cert),q(&name)));
     }
     body.push_str("if test -f \"$TASK/recovery-failed\" || test -f \"$TASK/reload-failed\"; then printf critical > \"$TASK/status\"; touch \"$TASK/committed\"; exit 1; fi\n");
@@ -345,6 +456,12 @@ fingerprint() {{
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cloudflare_token_and_propagation_are_validated() {
+        assert!(validate_cf_token("fixture_token_abcdefghijklmnop", 30).is_ok());
+        assert!(validate_cf_token("token\nother_key=secret", 30).is_err());
+        assert!(validate_cf_token("fixture_token_abcdefghijklmnop", 0).is_err());
+    }
     #[test]
     fn parses_real_certbot_list_shape() {
         let c=parse_certificates("Found the following certs:\n  Certificate Name: portal.test\n    Domains: portal.test www.portal.test\n    Expiry Date: 2027-01-01 00:00:00+00:00 (VALID: 40 days)\n    Certificate Path: /etc/letsencrypt/live/portal.test/fullchain.pem\n    Private Key Path: /etc/letsencrypt/live/portal.test/privkey.pem\n");

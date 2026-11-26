@@ -51,9 +51,21 @@ try {
     Add-Type -AssemblyName System.Security
     $staSigning = $null
     if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
-        $staSigning = if ($SigningKeyPath) { [IO.Path]::GetFullPath($SigningKeyPath) } else { Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'STACloud\STA-Edge\signing\updater.key.dpapi' }
+        if ($SigningKeyPath) {
+            $staCandidates=@([IO.Path]::GetFullPath($SigningKeyPath))
+        } else {
+            $staCandidates=@(
+                (Join-Path $staRoot '.private-signing\updater.key.dpapi'),
+                (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'STACloud\STA-Edge\signing\updater.key.dpapi')
+            )
+        }
+        foreach ($staCandidate in $staCandidates) {
+            if (Test-Path -LiteralPath $staCandidate -PathType Leaf) { $staSigning=$staCandidate; break }
+        }
+        if (-not $staSigning) {
+            throw "Updater signing key is missing. Checked: $($staCandidates -join '; '). Windows user: $([Environment]::UserName). Restore the original encrypted key to .private-signing\updater.key.dpapi, pass -SigningKeyPath <path>, or provide TAURI_SIGNING_PRIVATE_KEY. Do not generate a replacement key for this update channel. See docs/updating.md."
+        }
         Write-Host "Checking updater signing key: $staSigning"
-        if (-not (Test-Path -LiteralPath $staSigning -PathType Leaf)) { throw "Updater signing key is missing at: $staSigning. Windows user: $([Environment]::UserName). Use the original Windows account/key or provide TAURI_SIGNING_PRIVATE_KEY. To use an existing DPAPI file, pass -SigningKeyPath <path>. Do not generate a replacement key for this update channel. See docs/updating.md." }
         try {
             $staProbe = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($staSigning),$null,[Security.Cryptography.DataProtectionScope]::CurrentUser)
             if ($staProbe.Length -eq 0) { throw 'Empty key' }

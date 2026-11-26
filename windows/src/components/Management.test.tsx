@@ -38,7 +38,10 @@ const props = {
   onDirty: vi.fn(),
   onNavigate: vi.fn(),
 };
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 beforeEach(() => {
   vi.clearAllMocks();
   call.mockImplementation(async (command) =>
@@ -46,6 +49,32 @@ beforeEach(() => {
   );
 });
 describe("remote operations require review and confirmation", () => {
+  it("allows dismissing or retrying after Android opens its installer", async () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 Android",
+    );
+    call.mockResolvedValue(undefined);
+    render(
+      <UpdateDialog
+        lang="en"
+        update={{
+          available: true,
+          current: "0.1.0",
+          version: "0.1.1",
+          notes: "Fixture",
+          token: "fixture",
+          message: "Available",
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    const update = screen.getByRole("button", { name: "Update now" });
+    fireEvent.click(update);
+    await waitFor(() => expect(update.hasAttribute("disabled")).toBe(false));
+    expect(
+      screen.getByRole("button", { name: "Later" }).hasAttribute("disabled"),
+    ).toBe(false);
+  });
   it("does not stop Caddy before the explicit confirmation", async () => {
     render(<Management {...props} page="service" />);
     const stop = screen.getByRole("button", { name: "Stop" });

@@ -26,8 +26,11 @@ Thông tin kết nối database chỉ sống trong phiên nếu không chọn nh
 
 ## Giới hạn hiện tại
 
-- Chưa có PIN/Windows Hello, private-key export, log redaction cho terminal vì terminal chưa triển khai.
+- Có App Lock PIN/password/Argon2 và backend gate; chưa có Windows Hello/biometrics hoặc terminal/private-key export.
 - Chưa có kiểm tra end-to-end trên VPS của người dùng hoặc Android.
 - Cloud account có quyền đọc bảng được xem là được tin cậy. Bất kỳ ai có cùng database account và Workspace ID có thể đọc/sửa cùng Workspace.
 - Khi force-kill/crash/tắt máy, pending Cloud trong RAM không được phục hồi từ disk.
 - Chưa ký Authenticode; icon/publisher metadata không thay thế code signing.
+
+
+Android dùng Keystore AES-256-GCM thay DPAPI, không export key ra Rust. APK updater xác minh Minisign/version, package ID, certificate Android và versionCode, chỉ mở installer cho file trong cache riêng đã kiểm tra. Không mở browser/uninstall/clear data. Quyền cài nguồn ngoài và xác nhận installer do Android quyết định. Token Cloudflare được mã hóa trên VPS và file plaintext ở /run volatile chỉ dùng trong tác vụ. Package install/update chỉ allowlist, OS được hỗ trợ và có confirmation.

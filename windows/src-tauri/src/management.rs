@@ -1,5 +1,9 @@
 use crate::{certbot, configuration, database::AppState, models::*, remote::Remote, tasks};
 use tauri::State;
+#[tauri::command]
+pub fn app_info() -> serde_json::Value {
+    serde_json::json!({"version":env!("CARGO_PKG_VERSION"),"platform":std::env::consts::OS})
+}
 
 fn confirmed(value: bool) -> Result<()> {
     if value {

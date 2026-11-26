@@ -9,7 +9,14 @@ coverage/
 # Local portable toolchain and generated Tauri schemas
 /.tools/
 /.xwin-cache/
+/.private-signing/
 /windows/src-tauri/gen/schemas/
+/apk/src-tauri/gen/schemas/
+/apk/src-tauri/icons/ios/
+/apk/src-tauri/gen/android/app/src/main/jniLibs/
+.gradle/
+build/
+local.properties
 
 # Logs and local databases
 *.log

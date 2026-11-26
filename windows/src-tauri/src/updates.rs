@@ -1,9 +1,35 @@
 use crate::{database::AppState, models::*};
-use serde::{Deserialize, Serialize};
+#[cfg(windows)]
+use serde::Deserialize;
+use serde::Serialize;
+#[cfg(windows)]
 use std::time::Duration;
-use tauri::{Emitter, State};
+#[cfg(windows)]
+use tauri::Emitter;
+use tauri::State;
+#[cfg(windows)]
 use tauri_plugin_updater::{Update, UpdaterExt};
+#[cfg(windows)]
 pub struct UpdateStore(pub tokio::sync::Mutex<Option<(String, Update)>>);
+#[cfg(target_os = "android")]
+pub use crate::android_updates::UpdateStore;
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn check_update(store: State<'_, UpdateStore>) -> Result<UpdateInfo> {
+    crate::android_updates::check_update(store).await
+}
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn install_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    store: State<'_, UpdateStore>,
+    token: String,
+    confirm: bool,
+) -> Result<()> {
+    crate::android_updates::install_update(app, state, store, token, confirm).await
+}
+#[cfg(windows)]
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
@@ -29,6 +55,7 @@ pub fn newer(tag: &str, current: &str) -> Result<bool> {
         .map_err(|_| AppError::new("Invalid application version."))?;
     Ok(version > current && version.pre.is_empty())
 }
+#[cfg(windows)]
 pub fn trusted_download(url: &reqwest::Url) -> bool {
     let Some(relative) = url
         .path()
@@ -59,6 +86,7 @@ pub fn trusted_download(url: &reqwest::Url) -> bool {
         && url.password().is_none()
 }
 
+#[cfg(windows)]
 #[tauri::command]
 pub async fn check_update(
     app: tauri::AppHandle,
@@ -131,6 +159,7 @@ pub async fn check_update(
     Ok(result)
 }
 
+#[cfg(windows)]
 #[tauri::command]
 pub async fn install_update(
     app: tauri::AppHandle,

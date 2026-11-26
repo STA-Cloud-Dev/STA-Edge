@@ -328,7 +328,7 @@ fn import_key_local(state: &AppState, name: String, credentials: Credentials) ->
         None,
         "key.imported",
         "SUCCESS",
-        "Validated private key encrypted with Windows DPAPI.",
+        "Validated private key encrypted with platform secure storage.",
     )
 }
 
@@ -358,6 +358,7 @@ fn delete_key_local(state: &AppState, id: String) -> Result<()> {
     )
 }
 
+#[cfg(windows)]
 #[tauri::command]
 pub async fn pick_key_file() -> Result<Option<String>> {
     let file = rfd::AsyncFileDialog::new()
@@ -379,6 +380,21 @@ pub async fn pick_key_file() -> Result<Option<String>> {
         }
         None => Ok(None),
     }
+}
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn pick_key_file(app: tauri::AppHandle) -> Result<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        tauri_plugin_sta_mobile::call(&app, "pickKey", serde_json::json!({}))
+    })
+    .await
+    .map_err(|_| AppError::new("File picker failed."))?
+    .map_err(|_| AppError::new("Cannot read selected SSH key."))?
+    .get("text")
+    .and_then(serde_json::Value::as_str)
+    .map(str::to_string)
+    .map(Some)
+    .ok_or_else(|| AppError::new("File selection cancelled or empty."))
 }
 
 fn list_activity_local(state: &AppState) -> Result<Vec<Activity>> {

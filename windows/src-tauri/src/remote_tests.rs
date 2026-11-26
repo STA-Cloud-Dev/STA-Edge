@@ -132,6 +132,10 @@ exit "$rc"
                     .replace(
                         "/run/systemd/system",
                         &format!("{}/run/systemd/system", self.shell),
+                    )
+                    .replace(
+                        "/run/sta-cloudflare",
+                        &format!("{}/run/sta-cloudflare", self.shell),
                     );
                 if let Some((encoded, path)) = line
                     .strip_prefix("printf '%s' '")
@@ -495,4 +499,80 @@ fn missing_backup_is_detected_even_if_the_tool_returns_zero() {
     let _ = f.execute(&scripts);
     assert_eq!(f.task_status(&scripts), "failed");
     assert_eq!(f.read("etc/caddy/Caddyfile"), original);
+}
+#[test]
+fn cloudflare_credentials_are_encrypted_at_rest_and_materialized_only_for_certbot() {
+    let f = Fixture::new();
+    let credentials = "dns_cloudflare_api_token = fixture_token_abcdefghijklmnop\n";
+    let setup = crate::certbot::cloudflare_setup("/run/sta-cloudflare/fixture.ini", credentials);
+    f.write("bin/stat", "#!/bin/sh\nprintf tmpfs\n");
+    let out = f.run(&f.rewrite(&setup));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!f.dir.join("run/sta-cloudflare/fixture.ini").exists());
+    let encrypted =
+        std::fs::read(f.dir.join("etc/letsencrypt/sta-cloudflare/fixture.ini.enc")).unwrap();
+    assert!(!String::from_utf8_lossy(&encrypted).contains("fixture_token"));
+    let out = f.run(&format!(
+        "/bin/sh {}/etc/letsencrypt/renewal-hooks/pre/00-sta-cloudflare-decrypt",
+        f.shell
+    ));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(f.read("run/sta-cloudflare/fixture.ini"), credentials);
+    let out = f.run(&format!(
+        "/bin/sh {}/etc/letsencrypt/renewal-hooks/post/zz-sta-cloudflare-cleanup",
+        f.shell
+    ));
+    assert!(out.status.success());
+    assert!(!f.dir.join("run/sta-cloudflare/fixture.ini").exists());
+}
+
+#[test]
+fn issuance_restores_caddy_with_certbot_versions_that_do_not_run_directory_hooks() {
+    let f = Fixture::new();
+    f.write("etc/letsencrypt/live/fixture/cert.pem", "old");
+    let scripts = crate::certbot::build_scripts(
+        &f.node(),
+        vec![(
+            "fixture".into(),
+            "certbot certonly --standalone --cert-name fixture".into(),
+            true,
+        )],
+        false,
+        "issue",
+    )
+    .unwrap();
+    f.install(&scripts);
+    f.write("bin/certbot","#!/bin/sh\necho \"$*\" >> \"$STA_TEST_ROOT/certbot-args\"\nprintf new > \"$STA_TEST_ROOT/etc/letsencrypt/live/fixture/cert.pem\"\n");
+    let _ = f.execute(&scripts);
+    assert_eq!(f.task_status(&scripts), "succeeded");
+    assert_eq!(f.read("state"), "active");
+    assert!(f.read("service-actions").lines().any(|a| a == "stop"));
+    assert!(f.read("service-actions").lines().any(|a| a == "start"));
+    assert!(!f.read("certbot-args").contains("--pre-hook"));
+}
+
+#[test]
+fn package_worker_and_recovery_have_valid_shell_syntax() {
+    let f = Fixture::new();
+    let scripts = crate::packages::scripts(&f.node(), "caddy", "update").unwrap();
+    for script in [&scripts.body, &scripts.recovery] {
+        f.write("syntax.sh", script);
+        let output = std::process::Command::new(&f.bash)
+            .args(["-n", &format!("{}/syntax.sh", f.shell)])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 }

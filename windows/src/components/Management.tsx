@@ -24,7 +24,14 @@ import { invoke } from "../services/api";
 import { errorText, type NodeRecord } from "../types";
 
 export type ManagedPage =
-  "domains" | "service" | "config" | "certbot" | "tasks" | "backups";
+  | "domains"
+  | "service"
+  | "config"
+  | "certbot"
+  | "tasks"
+  | "backups"
+  | "health"
+  | "packages";
 interface Site {
   file: string;
   start: number;
@@ -100,7 +107,7 @@ const freshDomain: DomainForm = {
   ssl: "auto",
   certificate: "",
   privateKey: "",
-  compression: true,
+  compression: false,
   accessLog: false,
 };
 const running = (status: string) =>
@@ -116,6 +123,7 @@ const running = (status: string) =>
     "stopping_caddy",
     "starting_caddy",
     "renewing_ssl",
+    "installing_package",
   ].includes(status);
 
 export function Management({
@@ -163,6 +171,8 @@ export function Management({
     email: string;
     challenge: string;
     webroot: string;
+    cloudflareToken: string;
+    propagationSeconds: number;
   } | null>(null);
   const [tasks, setTasks] = useState<TaskView[]>([]);
   const [taskDetail, setTaskDetail] = useState<TaskView | null>(null);
@@ -318,6 +328,8 @@ export function Management({
     certbot: "SSL / Certbot",
     tasks: "Task Manager",
     backups: "Backup & Restore",
+    health: "DNS / HTTPS Health",
+    packages: "Package Manager",
   }[page];
   const selectedNode = node
     ? `${node.name} · ${node.host}:${node.port}`
@@ -447,6 +459,18 @@ export function Management({
                         </div>
                         <span className="badge muted">{s.ssl}</span>
                         <div className="row-actions">
+                          <Button
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() =>
+                              onNavigate(
+                                "health",
+                                s.addresses[0].replace(/^https?:\/\//, ""),
+                              )
+                            }
+                          >
+                            Health
+                          </Button>
                           <Button
                             variant="outline"
                             disabled={busy}
@@ -684,6 +708,8 @@ export function Management({
                       email: "",
                       challenge: "standalone",
                       webroot: "",
+                      cloudflareToken: "",
+                      propagationSeconds: 30,
                     })
                   }
                 >
@@ -1197,8 +1223,48 @@ export function Management({
               >
                 <option value="standalone">HTTP-01 Standalone</option>
                 <option value="webroot">HTTP-01 Webroot</option>
+                <option value="dns-cloudflare">
+                  DNS-01 Cloudflare (wildcard)
+                </option>
               </select>
             </label>
+            {issue.challenge === "dns-cloudflare" && (
+              <>
+                <label>
+                  Cloudflare API Token
+                  <input
+                    type="password"
+                    required
+                    autoComplete="new-password"
+                    value={issue.cloudflareToken}
+                    onChange={(e) =>
+                      setIssue({ ...issue, cloudflareToken: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  DNS Propagation (seconds)
+                  <input
+                    type="number"
+                    min={10}
+                    max={600}
+                    value={issue.propagationSeconds}
+                    onChange={(e) =>
+                      setIssue({
+                        ...issue,
+                        propagationSeconds: Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+                <p className="management-hint">
+                  Token cần Zone:DNS:Edit cho đúng zone. Token được lưu
+                  root-only trên VPS để tự gia hạn; không ghi log hoặc lưu vào
+                  Cloud Workspace. DNS-01 không cần mở port 80 và không dừng
+                  Caddy.
+                </p>
+              </>
+            )}
             {issue.challenge === "webroot" && (
               <label>
                 Webroot Path
@@ -1213,8 +1279,8 @@ export function Management({
             )}
             <p className="management-hint">
               {words(
-                "Xác nhận gửi các domain và email đến Let’s Encrypt, đồng ý ACME Terms of Service. Standalone có thể tạm dừng Caddy. DNS phải trỏ đúng, port 80 phải truy cập được.",
-                "Confirm sending the domains/email to Let’s Encrypt and accepting the ACME Terms of Service. Standalone may stop Caddy. DNS and public port 80 must be configured.",
+                "Xác nhận gửi các domain và email đến Let’s Encrypt, đồng ý ACME Terms of Service. Standalone có thể tạm dừng Caddy. HTTP-01 cần DNS/port 80 đúng; DNS-01 cần quyền API trên zone.",
+                "Confirm sending the domains/email to Let’s Encrypt and accepting the ACME Terms of Service. Standalone may stop Caddy. HTTP-01 needs DNS/port 80; DNS-01 needs API access to the zone.",
               )}
             </p>
             {error && <p className="error-box">{error}</p>}

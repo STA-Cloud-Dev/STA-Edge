@@ -1,4 +1,7 @@
+import { appVersion } from "./version";
 const vi = {
+  health: "DNS / HTTPS Health",
+  packages: "Package Manager",
   domains: "Quản lý Domain",
   certbot: "SSL / Certbot",
   tasks: "Task Manager",
@@ -74,7 +77,7 @@ const vi = {
   passphrase: "Passphrase (nếu có)",
   pickFile: "Chọn file",
   keyHint:
-    "Private Key và passphrase được mã hóa bằng Windows DPAPI, gắn với tài khoản Windows hiện tại.",
+    "Private Key và passphrase được mã hóa bằng OS Secure Storage, gắn với tài khoản Windows hiện tại.",
   noKeys: "Chưa có SSH Key",
   noKeysHint: "Nhập OpenSSH hoặc PEM để sử dụng cho một hay nhiều Node.",
   copyPublic: "Sao chép Public Key",
@@ -117,11 +120,11 @@ const vi = {
   systemTheme: "Theo hệ thống",
   security: "Bảo mật & quyền riêng tư",
   securityHint:
-    "DPAPI bảo vệ credential. Host Key được xác minh trước khi xác thực. Không telemetry, không máy chủ trung gian.",
+    "Secure Storage bảo vệ credential. Host Key được xác minh trước khi xác thực. Không telemetry, không máy chủ trung gian.",
   about: "Về ứng dụng",
   aboutHint:
-    "Windows 0.2 · Quản lý Domain/Caddyfile, dịch vụ Caddy, SSL/Certbot và cập nhật ký số. Android đang trong lộ trình tiếp theo.",
-  build: "Phiên bản 0.2.0",
+    "STA Proxy Manager · Windows/Android, SSH trực tiếp, cấu hình Caddy, SSL/Certbot và cập nhật trong app.",
+  build: `Phiên bản ${appVersion}`,
   activityHint:
     "Lịch sử cục bộ; không ghi stdout SSH hoặc bí mật vào database.",
   confirmHost: "Nhập hostname để xác nhận thay thế Host Key",
@@ -133,6 +136,8 @@ const vi = {
   clearFilter: "Xóa bộ lọc",
 };
 const en: Record<keyof typeof vi, string> = {
+  health: "DNS / HTTPS Health",
+  packages: "Package Manager",
   domains: "Domains",
   certbot: "SSL / Certbot",
   tasks: "Task Manager",
@@ -208,7 +213,7 @@ const en: Record<keyof typeof vi, string> = {
   passphrase: "Passphrase (optional)",
   pickFile: "Choose file",
   keyHint:
-    "Private keys and passphrases are encrypted with Windows DPAPI, bound to your Windows account.",
+    "Private keys and passphrases are encrypted with OS Secure Storage, bound to your Windows account.",
   noKeys: "No SSH Keys yet",
   noKeysHint: "Import OpenSSH or PEM keys to use across your Nodes.",
   copyPublic: "Copy Public Key",
@@ -251,11 +256,11 @@ const en: Record<keyof typeof vi, string> = {
   systemTheme: "System",
   security: "Security & privacy",
   securityHint:
-    "DPAPI protects credentials. Host Keys are verified before authentication. No telemetry or intermediary servers.",
+    "OS Secure Storage protects credentials. Host Keys are verified before authentication. No telemetry or intermediary servers.",
   about: "About",
   aboutHint:
-    "Windows 0.2 · Domain/Caddyfile editing, Caddy service control, SSL/Certbot workflows and signed updates. Android is planned next.",
-  build: "Version 0.2.0",
+    "STA Proxy Manager · Windows/Android, direct SSH, Caddy management, SSL/Certbot and in-app updates.",
+  build: `Version ${appVersion}`,
   activityHint:
     "Local history; SSH stdout and credentials are never persisted in the activity database.",
   confirmHost: "Type hostname to confirm Host Key replacement",

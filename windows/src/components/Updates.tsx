@@ -1,3 +1,4 @@
+import { appVersion } from "../version";
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Download, RefreshCw, ShieldCheck } from "lucide-react";
@@ -22,6 +23,7 @@ export function UpdateDialog({
   onClose: () => void;
 }) {
   const vi = lang !== "en";
+  const android = /Android/i.test(navigator.userAgent);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<{
@@ -47,9 +49,13 @@ export function UpdateDialog({
       onClose={() => !busy && onClose()}
     >
       <p className="management-hint">
-        {vi
-          ? "Bạn có muốn tải bộ cài đã xác minh chữ ký và cập nhật ngay? Ứng dụng sẽ đóng khi khởi chạy bộ cài và mở lại sau khi cài xong."
-          : "Download the signed installer and update now? The application closes when the installer starts and restarts after installation."}
+        {android
+          ? vi
+            ? "Tải APK ngay trong ứng dụng, xác minh chữ ký rồi mở màn hình Cài đặt của Android. Dữ liệu cũ được giữ khi cập nhật cùng package/khóa ký; không gỡ ứng dụng."
+            : "Download and verify the APK inside this app, then confirm Android installation. Existing data is retained with the same package and signing key; do not uninstall."
+          : vi
+            ? "Bạn có muốn tải bộ cài đã xác minh chữ ký và cập nhật ngay? Ứng dụng sẽ đóng khi khởi chạy bộ cài và mở lại sau khi cài xong."
+            : "Download the signed installer and update now? The application closes when the installer starts and restarts after installation."}
       </p>
       <pre className="release-notes">{update.notes}</pre>
       {busy && (
@@ -85,6 +91,7 @@ export function UpdateDialog({
                 token: update.token,
                 confirm: true,
               });
+              if (android) setBusy(false);
             } catch (e) {
               setError(errorText(e));
               setBusy(false);
@@ -115,7 +122,7 @@ export function Updates({
         <div>
           <span className="eyebrow">SYSTEM / UPDATES</span>
           <h1>Check Update</h1>
-          <p>STA Proxy Manager · v0.2.0</p>
+          <p>STA Proxy Manager · v{appVersion}</p>
         </div>
         <Button
           disabled={busy}

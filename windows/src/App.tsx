@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { appVersion } from "./version";
+import { LockGate, LockSettings } from "./components/AppLock";
+import { HealthPackages } from "./components/HealthPackages";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -72,7 +75,9 @@ type Page =
   | "certbot"
   | "tasks"
   | "backups"
-  | "updates";
+  | "updates"
+  | "health"
+  | "packages";
 interface CheckState {
   state: "busy" | "ok" | "error";
   snapshot?: Snapshot;
@@ -97,6 +102,8 @@ const navigation: {
       { id: "service", icon: Network },
       { id: "config", icon: FileCode2 },
       { id: "ports", icon: Globe2 },
+      { id: "health", icon: ShieldCheck },
+      { id: "packages", icon: HardDrive },
     ],
   },
   { group: "sslManagement", items: [{ id: "certbot", icon: ShieldCheck }] },
@@ -118,6 +125,13 @@ const navigation: {
 ];
 
 export default function App() {
+  return (
+    <LockGate>
+      <AppContent />
+    </LockGate>
+  );
+}
+function AppContent() {
   const [dirtyConfig, setDirtyConfig] = useState(false);
   const [leaveAction, setLeaveAction] = useState<{ action: () => void } | null>(
     null,
@@ -526,7 +540,7 @@ export default function App() {
               STA<span>PROXY MANAGER</span>
             </strong>
           </div>
-          <span className="brand-version">02</span>
+          <span className="brand-version">v{appVersion}</span>
         </a>
         <button
           className="workspace-label"
@@ -566,7 +580,7 @@ export default function App() {
           <ShieldCheck size={20} />
           <div>
             <strong>Direct SSH</strong>
-            <small>{t("local")} · DPAPI</small>
+            <small>{t("local")} · Secure Storage</small>
           </div>
           <span className="status-dot" />
         </div>
@@ -815,7 +829,7 @@ export default function App() {
                       <p>{t("securityHint")}</p>
                       <div>
                         <LockKeyhole size={13} />
-                        <span>WINDOWS DPAPI</span>
+                        <span>OS SECURE STORAGE</span>
                         <span className="status-dot" />
                       </div>
                     </section>
@@ -1160,6 +1174,15 @@ export default function App() {
                   </section>
                 </>
               )}
+              {(["health", "packages"] as Page[]).includes(page) && (
+                <HealthPackages
+                  key={`${selected}:${page}`}
+                  page={page as "health" | "packages"}
+                  node={current}
+                  lang={lang}
+                  initialDomain={managedFile}
+                />
+              )}
               {page === "settings" && (
                 <>
                   <div className="page-heading">
@@ -1170,6 +1193,7 @@ export default function App() {
                     </div>
                   </div>
                   <section className="panel settings-panel">
+                    <LockSettings lang={lang} />
                     <div className="setting-row">
                       <div>
                         <h3>{t("theme")}</h3>
@@ -1227,7 +1251,7 @@ export default function App() {
           )}
           <footer className="main-footer">
             <span>
-              STA PROXY MANAGER <span>/</span> 0.2.0
+              STA PROXY MANAGER <span>/</span> {appVersion}
             </span>
             <span>
               <ShieldCheck size={12} />

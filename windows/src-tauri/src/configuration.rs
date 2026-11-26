@@ -233,16 +233,13 @@ pub fn build_change(
             .content
             .clone()
             .ok_or_else(|| AppError::new("Configuration content is required."))?,
-        "add" => format!(
-            "{}\n{}",
-            doc.content,
-            caddy_parser::render_domain(
-                request
-                    .domain
-                    .as_ref()
-                    .ok_or_else(|| AppError::new("Domain form is required."))?
-            )?
-        ),
+        "add" => caddy_parser::append_domains(
+            &doc.content,
+            request
+                .domain
+                .as_ref()
+                .ok_or_else(|| AppError::new("Domain form is required."))?,
+        )?,
         "edit" | "delete" => {
             let site = graph
                 .sites

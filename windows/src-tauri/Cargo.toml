@@ -26,18 +26,28 @@ anyhow = "1"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 zeroize = { version = "1", features = ["derive", "serde"] }
-rfd = "0.17"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots", "mysql", "postgres"] }
 sha2 = "0.11"
 base64 = "0.22"
 similar = "2"
 globset = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
-tauri-plugin-updater = "2"
 semver = "1"
+argon2 = "0.5"
+rand = "0.10"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
+x509-parser = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation"] }
+tauri-plugin-updater = "2"
+rfd = "0.17"
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-sta-mobile = { path = "../../plugins/sta-mobile" }
+minisign-verify = "0.3"
 
 [profile.release]
 strip = true
@@ -46,5 +56,4 @@ codegen-units = 1
 panic = "abort"
 
 [dev-dependencies]
-rand = "0.10"
 minisign-verify = "0.3"

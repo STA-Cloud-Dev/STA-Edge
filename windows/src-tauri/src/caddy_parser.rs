@@ -323,6 +323,43 @@ pub struct DomainInput {
     pub access_log: bool,
 }
 pub fn render_domain(form: &DomainInput) -> Result<String> {
+    if form.domains.is_empty() || form.domains.len() > 50 {
+        return Err(AppError::new("Provide 1–50 domains."));
+    }
+    let mut output = String::new();
+    for domain in &form.domains {
+        let mut single = form.clone();
+        single.domains = vec![domain.clone()];
+        output.push_str("#\n");
+        output.push_str(&render_single(&single)?);
+    }
+    if output.is_empty() {
+        return Err(AppError::new("Enter at least one domain."));
+    }
+    output.push_str("#\n");
+    Ok(output)
+}
+pub fn append_domains(source: &str, form: &DomainInput) -> Result<String> {
+    let rendered = render_domain(form)?;
+    if source.is_empty() {
+        return Ok(rendered);
+    }
+    let separator = if source.ends_with('\n') { "" } else { "\n" };
+    let has_separator = source
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .is_some_and(|line| line.trim() == "#");
+    Ok(format!(
+        "{source}{separator}{}",
+        if has_separator {
+            rendered.strip_prefix("#\n").unwrap_or(&rendered)
+        } else {
+            &rendered
+        }
+    ))
+}
+fn render_single(form: &DomainInput) -> Result<String> {
     if form.domains.is_empty()
         || form.domains.len() > 50
         || form.domains.iter().any(|d| !valid_domain(d))
@@ -368,14 +405,14 @@ pub fn render_domain(form: &DomainInput) -> Result<String> {
         .collect::<Vec<_>>()
         .join(", ");
     let mut result = format!(
-        "{addresses} {{\n    reverse_proxy {}\n",
+        "{addresses} {{\n  reverse_proxy {}\n",
         form.upstreams.join(" ")
     );
     if form.compression {
-        result.push_str("    encode zstd gzip\n");
+        result.push_str("  encode zstd gzip\n");
     }
     if form.access_log {
-        result.push_str("    log\n");
+        result.push_str("  log\n");
     }
     if ["custom", "certbot"].contains(&form.ssl.as_str()) {
         let cert = form.certificate.as_deref().unwrap_or("");
@@ -392,7 +429,7 @@ pub fn render_domain(form: &DomainInput) -> Result<String> {
                 ));
             }
         }
-        result.push_str(&format!("    tls \"{cert}\" \"{key}\"\n"));
+        result.push_str(&format!("  tls \"{cert}\" \"{key}\"\n"));
     }
     result.push_str("}\n");
     Ok(result)
@@ -402,7 +439,39 @@ pub fn edit_simple(source: &str, site: &Site, form: &DomainInput) -> Result<Stri
     if !site.simple {
         return Err(AppError::new("This site contains advanced directives. Use the Advanced Editor to preserve its configuration."));
     }
-    let fresh = render_domain(form)?;
+    if form.domains.len() > 1 {
+        // Renaming one simple site to several domains produces separate blocks.
+        // Preserve comments from the old selected block once, outside the new blocks.
+        let mut comments = String::new();
+        for line in site.body.lines() {
+            let mut quoted = false;
+            let mut escaped = false;
+            for (i, ch) in line.char_indices() {
+                if escaped {
+                    escaped = false;
+                    continue;
+                }
+                if ch == '\\' {
+                    escaped = true;
+                    continue;
+                }
+                if ch == '"' {
+                    quoted = !quoted;
+                }
+                if ch == '#' && !quoted {
+                    comments.push_str(&line[i..]);
+                    comments.push('\n');
+                    break;
+                }
+            }
+        }
+        return replace(
+            source,
+            site.start..site.end,
+            &format!("{}{}", comments, render_domain(form)?),
+        );
+    }
+    let fresh = render_single(form)?;
     let desired = lex(&fresh)?;
     let old = lex(&site.body)?;
     let opening = old
@@ -480,6 +549,37 @@ pub fn edit_simple(source: &str, site: &Site, form: &DomainInput) -> Result<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn new_domains_follow_sta_caddyfile_style() {
+        let form = DomainInput {
+            domains: vec!["gonuts.cyou".into(), "www.gonuts.cyou".into()],
+            upstreams: vec!["127.0.0.1:49999".into()],
+            ssl: "auto".into(),
+            certificate: None,
+            private_key: None,
+            compression: false,
+            access_log: false,
+        };
+        assert_eq!(render_domain(&form).unwrap(),"#\ngonuts.cyou {\n  reverse_proxy 127.0.0.1:49999\n}\n#\nwww.gonuts.cyou {\n  reverse_proxy 127.0.0.1:49999\n}\n#\n");
+    }
+    #[test]
+    fn append_keeps_existing_blocks_and_reuses_hash_separator() {
+        let source = "#\ngonuts.cyou {\n  reverse_proxy 127.0.0.1:49999\n}\n#\n";
+        let f = DomainInput {
+            domains: vec!["www.gonuts.cyou".into()],
+            upstreams: vec!["127.0.0.1:49999".into()],
+            ssl: "auto".into(),
+            certificate: None,
+            private_key: None,
+            compression: false,
+            access_log: false,
+        };
+        let result = append_domains(source, &f).unwrap();
+        assert_eq!(
+            result,
+            format!("{source}www.gonuts.cyou {{\n  reverse_proxy 127.0.0.1:49999\n}}\n#\n")
+        );
+    }
     #[test]
     fn preserves_nested_blocks_comments_quotes_and_placeholders() {
         let src="# keep\n{\n email a@b.test\n}\n(snippet) {\n header X-Test \"a { b } # c\"\n}\nimport sites/*.caddy\nexample.com {\n handle /x/* {\n  reverse_proxy {$HOST}:3000\n }\n}\n";

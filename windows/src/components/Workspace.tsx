@@ -174,7 +174,7 @@ export function WorkspaceDialog({
           >
             <Database size={20} />
             <strong>Local Workspace</strong>
-            <small>SQLite · Windows DPAPI</small>
+            <small>SQLite · OS Secure Storage</small>
           </button>
           <button
             type="button"
@@ -305,8 +305,8 @@ export function WorkspaceDialog({
                 onChange={(e) => setRemember(e.target.checked)}
               />
               {vi
-                ? "Nhớ kết nối Workspace trên thiết bị này (DPAPI)"
-                : "Remember Workspace connection on this device (DPAPI)"}
+                ? "Nhớ kết nối Workspace trên thiết bị này (Secure Storage)"
+                : "Remember Workspace connection on this device (Secure Storage)"}
             </label>
             <p className="workspace-note">
               {vi
@@ -317,8 +317,8 @@ export function WorkspaceDialog({
         ) : (
           <p className="workspace-note">
             {vi
-              ? "Dữ liệu lưu riêng trên thiết bị này bằng SQLite. Mật khẩu và SSH Key được mã hóa bằng Windows DPAPI. Không tự gửi dữ liệu Local lên Cloud."
-              : "Data is stored on this device in SQLite. Passwords and SSH Keys use Windows DPAPI. Local data is not automatically uploaded to Cloud."}
+              ? "Dữ liệu lưu riêng trên thiết bị này bằng SQLite. Mật khẩu và SSH Key được mã hóa bằng OS Secure Storage. Không tự gửi dữ liệu Local lên Cloud."
+              : "Data is stored on this device in SQLite. Passwords and SSH Keys use OS Secure Storage. Local data is not automatically uploaded to Cloud."}
           </p>
         )}
         {error && (

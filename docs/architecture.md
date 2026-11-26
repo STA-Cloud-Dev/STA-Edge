@@ -1,4 +1,4 @@
-# Kiến trúc Windows 0.2
+# Kiến trúc Windows/Android 0.1.0
 
 ## Thành phần
 
@@ -63,3 +63,10 @@ Cloud load vào SQLite in-memory. Secret được DPAPI mã hóa trong represent
 Workspace mutex serialize chuyển Workspace, đồng bộ và commands đang chạy. Cập nhật Cloud dùng `UPDATE ... WHERE revision = expected`, tăng revision trong cùng statement. Không có cơ chế last-write-wins. Thất bại upload giữ dirty flag và dữ liệu trong RAM. Mỗi mutation tiếp theo bị chặn đến khi lưu hoặc bỏ pending. Nút Sync không âm thầm bỏ pending.
 
 Tài khoản database không dùng URL chứa mật khẩu; SQLx connect options và bind parameters xử lý đầu vào. Pool giới hạn 2 kết nối và timeout 15 giây. Payload giới hạn 16 MiB. Chỉ các bảng whitelist trong snapshot được nhập, sau đó Node được validate trước khi dùng SSH. Không tự đồng bộ nội dung file Caddy trên VPS vào cache cấu hình có thể áp dụng lại.
+
+
+## Shared mobile runtime
+
+apk/src-tauri points at the same Rust lib.rs and windows/src React code. OS dependencies are cfg-gated: updater/rfd/DPAPI on Windows; custom sta-mobile plugin for Keystore, SAF and APK install on Android. Android has its own Tauri config, generated Gradle project and signed ARM64 build. No duplicate business core is maintained. The frontend uses responsive navigation and reads version from package metadata; check-version.bat edits both platform manifests/locks together.
+
+Additional modules: health.rs (DNS wire/parser, HTTP/TLS, backend diagnostics), packages.rs (allowlisted remote package plans/tasks), app_lock.rs (local Argon2 verifier/idle/rate limit/backend gate), android_updates.rs (signed APK cache and native installer bridge). App Lock table/profile storage stay in the original device-local SQLite path even while the active Cloud workspace uses in-memory metadata.

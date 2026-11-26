@@ -1,4 +1,4 @@
-# Domain, Caddyfile, Caddy và Certbot — Windows 0.2
+# Domain, Caddyfile, Caddy và Certbot — Windows/Android 0.1.0
 
 ## Quyền trên VPS
 
@@ -39,7 +39,7 @@ Start, Stop, Reload, Restart, Enable, Disable có hộp xác nhận chỉ rõ No
 
 ## SSL / Certbot
 
-Danh sách này là certificate do Certbot quản lý; Caddy Automatic HTTPS do Caddy tự gia hạn. Có Renew single/all, Force Renew, Dry Run và cấp mới HTTP-01 Standalone/Webroot. Cấp mới bằng hook directory không lưu hook tạm vào renewal config yêu cầu Certbot 3.2 trở lên. Chứng chỉ DNS-01/wildcard đã có có thể Renew bằng provider plugin đã cài; chưa có form cấp mới DNS-01/Cloudflare.
+Danh sách này là certificate do Certbot quản lý; Caddy Automatic HTTPS do Caddy tự gia hạn. Có Renew single/all, Force Renew, Dry Run và cấp mới HTTP-01 Standalone/Webroot. Cấp mới standalone có pre-step trực tiếp để hỗ trợ cả Certbot cũ không chạy directory hooks cho certonly, không lưu hook tạm vào renewal config. Chứng chỉ DNS-01/wildcard đã có có thể Renew bằng provider plugin đã cài; có form DNS-01/Cloudflare để cấp mới cả wildcard.
 
 Ba chế độ gia hạn:
 
@@ -60,3 +60,16 @@ Task scripts, trạng thái và log nằm tại `/var/lib/sta-proxy-manager/task
 Recovery chỉ được gọi khi unit đã ngừng chạy và không có tác vụ khác giữ lock. Danh sách hiện tải tối đa 50 task gần nhất. Không có nút hủy bước nguy hiểm. Cơ chế transient unit không cam kết phục hồi tự động sau khi VPS reboot/mất điện; khi đó phải kiểm tra và dùng Recovery thích hợp.
 
 Các ca lỗi đã được kiểm tra bằng shell fixtures cô lập; systemctl/ACME dùng stub trong test. Chưa thực thi ghi cấu hình, Stop/Restart hoặc Renew trên VPS production của người dùng.
+
+
+## Cloudflare DNS-01
+
+Chọn DNS-01 Cloudflare trong Issue Certificate. Token cần Zone:DNS:Edit trên đúng zone; phải cài package plugin tương thích với Certbot. Không trộn plugin apt với Certbot cài qua snap/pip/custom. Token được mã hóa AES/PBKDF2 trên VPS, chỉ stream qua SSH khi thiết lập; không ghi vào task script hoặc Cloud Workspace. File credentials plaintext chỉ được materialize vào /run/sta-cloudflare trên tmpfs/ramfs, mode 0600; hook post/recovery xóa sau khi dùng. Key và ciphertext root-only tại /etc/letsencrypt/sta-cloudflare. Persistent decrypt/cleanup hooks cho phép Certbot renewal dùng lại credentials; manager lịch và deploy policy tự động nâng cao vẫn là phần tiếp theo.
+
+## Health / Package / App Lock
+
+DNS/HTTPS Health kiểm tra A/AAAA/CNAME/TXT/NS/CAA qua Cloudflare, Google, Quad9, TCP fallback khi UDP truncated; System DNS; HTTP/HTTPS và redirect chain; từng family IPv4/IPv6; TLS 1.2/1.3, hostname/chain/expiry/issuer/serial/SAN; upstream đã nhập từ VPS bằng curl. So sánh resolver/IP có ghi rõ CDN/geographic balancing không đồng nghĩa DNS sai. Không giả mạo healthy nếu connect/validate lỗi. Đây là báo cáo chẩn đoán theo vantage point, không phải chứng minh truy cập thành công từ mọi nơi hoặc quét mọi cipher/legacy protocol/DNSSEC.
+
+Package Manager hỗ trợ allowlist caddy/certbot/python3-certbot-dns-cloudflare trên Debian/Ubuntu. Xem plan và xác nhận trước khi chạy, backup tar mã hóa có kiểm tra giải mã; apt giữ conf cũ. Caddy dùng signed official Cloudsmith repo; Certbot/plugins dùng signed repositories đã cấu hình. Refuse thay custom Caddy hoặc trộn kênh Certbot. Package scripts có thể restart service; không hứa tự downgrade binary nếu update lỗi. Backup package ở task directory, cần review để restore thủ công.
+
+App Lock dùng PIN/password ít nhất 6 ký tự, Argon2 salted verifier riêng trên thiết bị, idle 1–120 phút và cooldown sau nhiều lần sai. Backend IPC chặn đọc/ghi khi đang khóa, không chỉ che giao diện. Lock không thay thế khóa/mã hóa của hệ điều hành và không chống một người đã kiểm soát chính tài khoản OS hoặc sửa database cục bộ. PIN không được đưa vào Cloud snapshot. Android Keystore / Windows DPAPI vẫn bảo vệ credential độc lập.

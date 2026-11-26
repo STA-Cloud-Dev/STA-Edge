@@ -114,7 +114,11 @@ pub fn protect(data: &[u8], decrypt: bool) -> Result<Vec<u8>> {
         Ok(result)
     }
 }
-#[cfg(not(windows))]
+#[cfg(target_os = "android")]
+pub fn protect(data: &[u8], decrypt: bool) -> Result<Vec<u8>> {
+    tauri_plugin_sta_mobile::protect(data,decrypt).map_err(|_|AppError::new("Android Keystore could not access this credential. Use the original application installation."))
+}
+#[cfg(not(any(windows, target_os = "android")))]
 pub fn protect(_data: &[u8], _decrypt: bool) -> Result<Vec<u8>> {
     Err(AppError::new(
         "This build supports secure storage on Windows only.",
