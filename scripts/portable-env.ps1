@@ -1,11 +1,14 @@
 $ErrorActionPreference = 'Stop'
 $staRoot = Split-Path -Parent $PSScriptRoot
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-# Fresh builds otherwise spawn one compiler per logical CPU (16 on this host).
-# Keep peak commit usage bounded; applies to Clippy, tests and Tauri builds.
-# An explicitly configured CARGO_BUILD_JOBS remains the user's override.
-if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS='1' }
-Write-Host "Rust parallel build jobs: $env:CARGO_BUILD_JOBS (CARGO_BUILD_JOBS)"
+# Default to one Rust compilation job per two logical CPU processors.
+$staCpuThreads=[Environment]::ProcessorCount
+if (-not $env:CARGO_BUILD_JOBS) {
+    $env:CARGO_BUILD_JOBS=[string][Math]::Max(1,[Math]::Floor($staCpuThreads/2))
+    Write-Host "CPU logical processors: $staCpuThreads | Rust parallel build jobs: $env:CARGO_BUILD_JOBS (1 job per 2 threads)"
+} else {
+    Write-Host "CPU logical processors: $staCpuThreads | Rust parallel build jobs: $env:CARGO_BUILD_JOBS (CARGO_BUILD_JOBS override)"
+}
 try {
     $staMemory=Get-CimInstance Win32_OperatingSystem
     Write-Host ('Available virtual memory: {0:N1} GiB; free physical memory: {1:N1} GiB' -f ($staMemory.FreeVirtualMemory/1MB),($staMemory.FreePhysicalMemory/1MB))
