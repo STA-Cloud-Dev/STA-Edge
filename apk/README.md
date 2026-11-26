@@ -4,7 +4,9 @@ Android uses the same React UI and Rust modules as Windows; it does not fork SSH
 
 ## Build
 
-Run `build-apk.bat` at the repository root. Requirements: JDK 21 (Android Studio's `jbr` is detected), Node/npm, Rust `aarch64-linux-android`, Android SDK 36, build-tools 36.0.0 and NDK 27.2.12479018. Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME`, or use the local `.tools/android-sdk` defaults. `scripts/build-android.ps1 -CheckOnly` verifies the prerequisites.
+Run `install-package.bat` to prepare Windows and Android tools, then `build-apk.bat`. The build also prepares missing tools automatically. Base prerequisites: Node/npm and Rust MSVC/rustup. The installer downloads portable 7-Zip, LLVM, Microsoft CRT/SDK, JDK 21, Android SDK 36, build-tools 36.0.0, platform-tools and NDK 27.2.12479018; adds rustfmt/clippy and the Rust Android target. No Visual Studio Build Tools required. Downloads use official publishers and checksum verification. Android SDK licenses are accepted during installation. Existing tools are reused. Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME`, or use the local `.tools` defaults. A configured JAVA_HOME must point to JDK 21. `scripts/build-android.ps1 -CheckOnly` verifies the prerequisites without downloading.
+
+Use `install-package.bat -Platform Windows` or `-Platform Android` to select a platform. Default is both. `-NoPause` must be the first argument for unattended use. Log: `output/install-package.log`. The installer uses the shared build/clean lock and never changes signing keys. Node.js, Rust and Git Bash (used by shell tests) must already be installed. An Internet connection and several GB of disk space are needed on a fresh setup.
 
 Use Android Studio SDK Manager, or official `sdkmanager`:
 

@@ -2,12 +2,15 @@ param([switch]$CheckOnly,[switch]$SkipChecks,[switch]$ReuseDependencies,[switch]
 $ErrorActionPreference='Stop'
 $OutputEncoding=[Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=$OutputEncoding
 $staRoot=Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'build-lock.ps1')
+$staBuildLock=Enter-StaBuildLock $staRoot
 $staOutput=Join-Path $staRoot 'output';New-Item -ItemType Directory -Path $staOutput -Force|Out-Null
 Start-Transcript -Path (Join-Path $staOutput 'android-build.log') -Force|Out-Null
 $staResult='failed'
 function Run-Android([string]$Program,[string[]]$Arguments){Write-Host "`n>>> $Program $($Arguments -join ' ')"; $previous=$ErrorActionPreference;try{$ErrorActionPreference='Continue';& $Program @Arguments 2>&1|ForEach-Object {if($_ -is [Management.Automation.ErrorRecord]){Write-Host $_.Exception.Message}else{Write-Host $_}};$code=$LASTEXITCODE}finally{$ErrorActionPreference=$previous};if($code -ne 0){throw "$Program failed (exit $code)."}}
 function Read-ActiveBuildLog([string]$Path){$stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite);$reader=[IO.StreamReader]::new($stream);try{return $reader.ReadToEnd()}finally{$reader.Dispose();$stream.Dispose()}}
 try{
+    if (-not $CheckOnly) { & (Join-Path $PSScriptRoot 'install-packages.ps1') -Platform Android -LockHeld }
     . (Join-Path $PSScriptRoot 'android-env.ps1')
     if($JavaTcpPipes){. (Join-Path $PSScriptRoot 'java-tcp-pipes.ps1')}
     # Cargo still builds proc-macros/build scripts for the Windows host while cross compiling.
@@ -93,4 +96,4 @@ try{
     $staHashes=@();foreach($file in @($dest,"$dest.sig",(Join-Path $staOutput 'latest-android.json'))){$stream=[IO.File]::OpenRead($file);$sha=[Security.Cryptography.SHA256]::Create();try{$hash=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant();$staHashes+="$hash  $([IO.Path]::GetFileName($file))"}finally{$sha.Dispose();$stream.Dispose()}};$staHashes|Set-Content (Join-Path $staOutput 'SHA256SUMS-Android.txt') -Encoding ASCII
     Write-Host "APK build successful: $dest";$staResult='success'
 }catch{Write-Host $_.Exception.Message -ForegroundColor Red;exit 1}
-finally{$env:STA_ANDROID_STORE_PASSWORD=$null;$env:STA_ANDROID_KEYSTORE=$null;$env:TAURI_SIGNING_PRIVATE_KEY=$null;$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$null;@{status=$staResult;finishedAt=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content (Join-Path $staOutput 'android-build-state.json');Stop-Transcript|Out-Null}
+finally{$env:STA_ANDROID_STORE_PASSWORD=$null;$env:STA_ANDROID_KEYSTORE=$null;$env:TAURI_SIGNING_PRIVATE_KEY=$null;$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$null;@{status=$staResult;finishedAt=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content (Join-Path $staOutput 'android-build-state.json');Stop-Transcript|Out-Null;Exit-StaBuildLock $staBuildLock}

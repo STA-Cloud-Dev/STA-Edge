@@ -23,6 +23,7 @@ function Get-ReleaseAsset([string]$Repository, [string]$Tag, [string]$Name, [str
 
 if (-not (Test-Path (Join-Path $staTools 'llvm\bin\clang-cl.exe'))) {
     $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+    if (-not (Test-Path -LiteralPath $sevenZip)) { $sevenZip=Join-Path $staTools '7zip\7z.exe' }
     if (-not (Test-Path -LiteralPath $sevenZip)) { throw 'Portable setup requires 7-Zip to extract official LLVM. Install 7-Zip or provide .tools\llvm\bin\clang-cl.exe and lld-link.exe.' }
     $archive = Join-Path $staTools 'llvm-archive.exe'
     Get-ReleaseAsset 'llvm/llvm-project' 'llvmorg-21.1.8' 'LLVM-21.1.8-win64.exe' $archive

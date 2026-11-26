@@ -33,9 +33,9 @@ Nhấp đúp `build-exe.bat` sẽ giữ cửa sổ ở cuối đến khi bấm p
 
 Build release cần khóa ký updater của đúng kênh; xem docs/updating.md. Bộ test shell yêu cầu Git Bash. Các tài nguyên test đều nằm riêng trong .tools/qa.
 
-Cần Node.js 22.12+ hoặc bản mới tương thích Vite, Rust stable MSVC, rustfmt/clippy, WebView2. Cài Rust bằng rustup từ [rustup.rs](https://rustup.rs), rồi `rustup component add rustfmt clippy`. Nếu Cargo chưa có trong PATH, script tự tìm `%USERPROFILE%\.cargo\bin`.
+Cần Node.js 22.12+ hoặc bản mới tương thích Vite, Rust stable MSVC, WebView2 và Git Bash cho shell tests. Cài Rust bằng rustup từ [rustup.rs](https://rustup.rs). Chạy `install-package.bat` để tự chuẩn bị rustfmt/clippy, bộ công cụ Windows và Android (JDK/SDK/NDK). Có thể chọn `-Platform Windows` hoặc `-Platform Android`; mặc định cài cả hai. Bộ build cũng tự chuẩn bị công cụ còn thiếu. Log nằm trong `output/install-package.log`. Nếu Cargo chưa có trong PATH, script tự tìm `%USERPROFILE%\.cargo\bin`.
 
-**Không yêu cầu cài Visual Studio Build Tools.** Bộ build dùng LLVM portable + Microsoft CRT/Windows SDK từ các nguồn chính thức, đặt riêng trong `.tools/`. `scripts/setup-portable.ps1` tải và giải nén các thành phần này; không chạy trình cài LLVM hoặc sửa thiết lập hệ thống. Lần chuẩn bị đầu cần Internet và 7-Zip để giải nén LLVM. Microsoft SDK/CRT có điều khoản cấp phép được xwin chấp nhận khi chuẩn bị. WebView2 cần để chạy app; Setup NSIS có bootstrapper WebView2.
+**Không yêu cầu cài Visual Studio Build Tools.** Bộ build dùng LLVM portable + Microsoft CRT/Windows SDK từ các nguồn chính thức, đặt riêng trong `.tools/`. `scripts/setup-portable.ps1` tải và giải nén các thành phần này; không chạy trình cài LLVM hoặc sửa thiết lập hệ thống. Lần chuẩn bị đầu cần Internet; install-package.bat tự chuẩn bị 7-Zip portable nếu máy chưa có. Microsoft SDK/CRT có điều khoản cấp phép được xwin chấp nhận khi chuẩn bị. WebView2 cần để chạy app; Setup NSIS có bootstrapper WebView2.
 
 ## Chức năng bản Windows 0.1.0
 

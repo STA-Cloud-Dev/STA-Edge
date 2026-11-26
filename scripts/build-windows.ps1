@@ -3,6 +3,8 @@ $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $OutputEncoding
 $staRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'build-lock.ps1')
+$staBuildLock = Enter-StaBuildLock $staRoot
 $staOutput = Join-Path $staRoot 'output'
 New-Item -ItemType Directory -Path $staOutput -Force | Out-Null
 Start-Transcript -Path (Join-Path $staOutput 'build.log') -Force | Out-Null
@@ -78,7 +80,7 @@ try {
     if ($CheckOnly) { Write-Host 'Preflight checks passed. No dependencies installed and no build started.'; $staBuildStatus='preflight_success'; return }
     $staStage = 'Portable toolchain setup'
     Push-Location $staRoot
-    try { & (Join-Path $PSScriptRoot 'setup-portable.ps1') } finally { Pop-Location }
+    try { & (Join-Path $PSScriptRoot 'install-packages.ps1') -Platform Windows -LockHeld } finally { Pop-Location }
     . (Join-Path $PSScriptRoot 'portable-env.ps1')
     Run-Checked 'rustc.exe' @('--version')
     Run-Checked 'node.exe' @('--version')
@@ -140,4 +142,5 @@ finally {
     if ($staBuildStatus -ne 'failed' -and (Test-Path -LiteralPath (Join-Path $staOutput 'build-error.txt'))) { Remove-Item -LiteralPath (Join-Path $staOutput 'build-error.txt') }
     @{status=$staBuildStatus;stage=$staStage;error=$staFailure;finishedAt=(Get-Date).ToString('o')} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $staOutput 'build-state.json') -Encoding UTF8
     Stop-Transcript | Out-Null
+    Exit-StaBuildLock $staBuildLock
 }
