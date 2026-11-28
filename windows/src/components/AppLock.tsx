@@ -4,6 +4,7 @@ import { LockKeyhole, ShieldCheck } from "lucide-react";
 import { invoke } from "../services/api";
 import { errorText } from "../types";
 import { Button, Modal } from "./ui";
+import { appName } from "../version";
 interface Status {
   enabled: boolean;
   locked: boolean;
@@ -75,7 +76,7 @@ export function LockGate({ children }: { children: ReactNode }) {
         >
           <img src="/logo.png" alt="STA" />
           <LockKeyhole size={32} />
-          <h1>STA Proxy Manager</h1>
+          <h1>{appName}</h1>
           <p>Ứng dụng đã khóa · Application locked</p>
           {status && (
             <label>

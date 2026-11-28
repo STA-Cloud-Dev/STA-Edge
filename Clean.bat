@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 echo ============================================================
-echo STA Proxy Manager - Clean
+echo STA Proxy Manager SSL - Clean
 echo ============================================================
 echo 1. Clean build files: node_modules, output, dist, target, caches
 echo 2. Deep clean: option 1 plus .tools and .xwin-cache

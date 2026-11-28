@@ -5394,7 +5394,7 @@ dependencies = [
 
 [[package]]
 name = "sta-proxy-manager"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "argon2 0.5.3",
@@ -5822,7 +5822,7 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-sta-mobile"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "serde",

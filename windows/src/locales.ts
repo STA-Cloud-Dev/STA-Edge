@@ -1,4 +1,4 @@
-import { appVersion } from "./version";
+import { appName, appVersion } from "./version";
 const vi = {
   health: "DNS / HTTPS Health",
   packages: "Package Manager",
@@ -122,8 +122,7 @@ const vi = {
   securityHint:
     "Secure Storage bảo vệ credential. Host Key được xác minh trước khi xác thực. Không telemetry, không máy chủ trung gian.",
   about: "Về ứng dụng",
-  aboutHint:
-    "STA Proxy Manager · Windows/Android, SSH trực tiếp, cấu hình Caddy, SSL/Certbot và cập nhật trong app.",
+  aboutHint: `${appName} · Windows/Android, SSH trực tiếp, cấu hình Caddy, SSL/Certbot và cập nhật trong app.`,
   build: `Phiên bản ${appVersion}`,
   activityHint:
     "Lịch sử cục bộ; không ghi stdout SSH hoặc bí mật vào database.",
@@ -258,8 +257,7 @@ const en: Record<keyof typeof vi, string> = {
   securityHint:
     "OS Secure Storage protects credentials. Host Keys are verified before authentication. No telemetry or intermediary servers.",
   about: "About",
-  aboutHint:
-    "STA Proxy Manager · Windows/Android, direct SSH, Caddy management, SSL/Certbot and in-app updates.",
+  aboutHint: `${appName} · Windows/Android, direct SSH, Caddy management, SSL/Certbot and in-app updates.`,
   build: `Version ${appVersion}`,
   activityHint:
     "Local history; SSH stdout and credentials are never persisted in the activity database.",

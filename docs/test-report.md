@@ -9,6 +9,15 @@ Ngày 26/11/2026. Tất cả artifact đợt này giữ version 0.1.0 theo yêu 
 - Frontend: 9 tests pass; TypeScript/Vite build pass. Xóa yêu cầu xác nhận và cho phép hủy trước khi gọi backend.
 - Gradle `:app:compileArm64ReleaseKotlin` pass cho xử lý system bar/cutout/IME insets; không chạy Rust build ở bước kiểm tra Kotlin này. Chưa kiểm tra bố cục trên thiết bị Android thật, chưa build lại bộ cài EXE/APK cho thay đổi này.
 
+## Kiểm tra bổ sung 28/11/2026 — giấy phép và Authenticode tự ký
+
+- Tạo chứng chỉ STA Cloud RSA-3072/SHA-256, khóa PFX có mật khẩu và password DPAPI trong `.private-signing/authenticode`. Chạy lại không thay khóa. Không import vào Trusted Root/Trusted Publishers.
+- Ký thử EXE và PE có đuôi tạm như uninstaller NSIS; bản bị sửa byte báo HashMismatch. Windows báo UnknownError do CERT_E_UNTRUSTEDROOT đối với chứng chỉ tự ký, không được diễn giải là chữ ký CA tin cậy.
+- Windows 0.1.2 release/Setup đóng gói và tự ký thành công; NSIS uninstaller được ký qua temporary PE. Plugin NSIS bên thứ ba không được ký lại bằng khóa STA Cloud. Bản ký updater cuối cùng và version binding được xác minh bằng public key nhúng; bytes bị sửa bị từ chối.
+- Inventory có 926 thành phần (Cargo 691, npm 154, Android runtime 80, NSIS 1), 450 nội dung giấy phép/thông báo bản quyền deduplicate đã kiểm tra SHA-256. 115 bản ghi dùng khai báo upstream và văn bản SPDX thay cho file notice riêng trong package.
+- Setup có thư mục legal; ZIP standalone chứa EXE đã ký và thông báo đi kèm. Kiểm tra tài liệu trong archive và checksum cuối cùng.
+- Build đóng gói dùng `-SkipChecks` sau các kiểm tra chuyên biệt; frontend tests pass. Không báo chạy lại bộ Rust test/Clippy của phần ứng dụng trong lượt này, không chạy bộ cài trên máy thật và không build APK mới.
+
 ## Kết quả build ngày 26/11/2026
 
 - Rust: cargo fmt/clippy -D warnings pass; 44 tests pass, 4 opt-in tests ignored trong suite mặc định.

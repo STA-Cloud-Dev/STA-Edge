@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2
+
+- Added MIT licensing, third-party copyright/license inventory, source-availability and privacy/signing policies; packages include legal notices.
+- Added an independent self-signed Windows Authenticode identity and build hook. EXE/Setup/uninstaller are signed before updater signatures are generated; no public CA trust or SignPath approval is claimed.
+
+- Added MIT licensing for original project code, dependency license/source notices, privacy and signing policies.
+- Added a separate local self-signed Authenticode certificate workflow and Windows signing hook before updater signatures are generated. No public CA trust or SignPath approval is claimed.
+
+- Refreshed dark/light interface with semantic colored icons, clearer overview cards, touch feedback and reduced-motion support.
+- Removed the hardcoded About version; UI versions now share package metadata.
+- Renamed the visible product to STA Proxy Manager SSL while retaining application IDs, signing keys and updater asset names. Added a Windows per-user installer migration hook.
+- Documented current unsigned Authenticode status and the proposed SignPath signing sequence.
+
 ## 0.1.1
 
 - Confirmed Certbot deletion with encrypted recovery backup, refusal of Caddy TLS references, stop/start verification and automatic recovery on failure.

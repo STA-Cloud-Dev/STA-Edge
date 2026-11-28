@@ -1,10 +1,20 @@
-# STA Proxy Manager
+# STA Proxy Manager SSL
 
 Ứng dụng Windows quản lý hạ tầng Caddy qua SSH, viết bằng Rust + Tauri 2 + React/TypeScript. Source Windows nằm trong `windows/`, Android trong `apk/`, dùng chung Rust/React. Dùng icon gốc trong `logo/`.
 
 ## Version Windows / Android
 
-Cả hai nền tảng hiện là **0.1.0**. Mở `check-version.bat`: 1 giữ nguyên, 2 đổi đồng thời các file cấu hình và versionCode, 0 thoát. `verwindows.txt` / `verapk.txt` chỉ chứa version hiện tại. Xem [versioning](docs/versioning.md).
+Mở `check-version.bat` để xem phiên bản hiện tại: 1 giữ nguyên, 2 đổi đồng thời các file cấu hình và versionCode, 0 thoát. `verwindows.txt` / `verapk.txt` chỉ chứa version hiện tại. Phiên bản trong giao diện, bao gồm Về ứng dụng, đọc trực tiếp từ package metadata. Xem [versioning](docs/versioning.md).
+
+## Windows code signing
+
+Chạy `create-authenticode.bat` để tạo chứng chỉ Authenticode tự ký riêng cho STA Cloud; build Windows tự dùng khóa này khi có sẵn. Chứng chỉ tự ký chưa được Windows tin cậy công khai và không bảo đảm hết cảnh báo SmartScreen. `.sig` là chữ ký updater riêng, dùng cả Windows và Android. Xem [hướng dẫn ký](docs/code-signing.md) và [phân biệt chữ ký](docs/signatures.md). Chưa có chứng chỉ CA/SignPath Foundation được kích hoạt.
+
+## Giấy phép và quyền riêng tư
+
+Mã gốc của STA Cloud dùng [MIT License](LICENSE). Thư viện bên thứ ba giữ giấy phép riêng: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [licenses/manifest.json](licenses/manifest.json) và [SOURCE_CODE.md](SOURCE_CODE.md). Giấy phép và thông báo được cấu hình đóng gói cùng ứng dụng. Xem [PRIVACY.md](PRIVACY.md) và [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
+Build Windows xuất thêm ZIP gồm EXE độc lập và thư mục `legal/`. Khi phân phối bản chạy độc lập, dùng ZIP này để giữ các giấy phép đi kèm. Bộ cài cũng chứa các tài liệu giấy phép trong thư mục `legal`.
 
 ## Build EXE
 

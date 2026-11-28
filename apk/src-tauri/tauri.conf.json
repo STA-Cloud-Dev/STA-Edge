@@ -1,33 +1,44 @@
 {
-    "$schema":  "https://schema.tauri.app/config/2",
-    "productName":  "STA Proxy Manager",
-    "version":  "0.1.1",
-    "identifier":  "vn.stacloud.proxymanager",
-    "build":  {
-                  "beforeDevCommand":  "npm --prefix ../windows run dev",
-                  "devUrl":  "http://localhost:1420",
-                  "beforeBuildCommand":  "npm --prefix ../windows run build -- --outDir ../apk/dist",
-                  "frontendDist":  "../dist"
-              },
-    "app":  {
-                "windows":  [
-                                {
-                                    "label":  "main",
-                                    "title":  "STA Proxy Manager"
-                                }
-                            ],
-                "security":  {
-                                 "csp":  "default-src \u0027self\u0027; img-src \u0027self\u0027 asset: data:; style-src \u0027self\u0027 \u0027unsafe-inline\u0027; font-src \u0027self\u0027; connect-src ipc: http://ipc.localhost; script-src \u0027self\u0027; object-src \u0027none\u0027; frame-src \u0027none\u0027; base-uri \u0027self\u0027"
-                             }
-            },
-    "bundle":  {
-                   "active":  true,
-                   "icon":  [
-                                "icons/icon.png"
-                            ],
-                   "android":  {
-                                   "minSdkVersion":  26,
-                                   "versionCode":  1001
-                               }
-               }
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "STA Proxy Manager SSL",
+  "version": "0.1.2",
+  "identifier": "vn.stacloud.proxymanager",
+  "build": {
+    "beforeDevCommand": "npm --prefix ../windows run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm --prefix ../windows run build -- --outDir ../apk/dist",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "STA Proxy Manager SSL"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ipc: http://ipc.localhost; script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "icons/icon.png"
+    ],
+    "android": {
+      "minSdkVersion": 26,
+      "versionCode": 1002
+    },
+    "license": "MIT",
+    "licenseFile": "../../LICENSE",
+    "resources": {
+      "../../LICENSE": "legal/LICENSE",
+      "../../NOTICE": "legal/NOTICE",
+      "../../THIRD_PARTY_NOTICES.md": "legal/THIRD_PARTY_NOTICES.md",
+      "../../SOURCE_CODE.md": "legal/SOURCE_CODE.md",
+      "../../PRIVACY.md": "legal/PRIVACY.md",
+      "../../CODE_SIGNING_POLICY.md": "legal/CODE_SIGNING_POLICY.md",
+      "../../licenses/": "legal/licenses/"
+    }
+  }
 }

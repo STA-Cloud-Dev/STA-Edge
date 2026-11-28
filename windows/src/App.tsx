@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { appVersion } from "./version";
+import { appName, appVersion } from "./version";
 import { LockGate, LockSettings } from "./components/AppLock";
 import { HealthPackages } from "./components/HealthPackages";
 import { isTauri } from "@tauri-apps/api/core";
@@ -41,6 +41,9 @@ import {
   Trash2,
   TriangleAlert,
   X,
+  Info,
+  Languages,
+  Palette,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button, Modal } from "./components/ui";
@@ -212,9 +215,6 @@ function AppContent() {
   }
   useEffect(() => {
     if (!desktop) {
-      setError(
-        "Open the Windows application to access Rust, SQLite and SSH. Browser preview has no sample data.",
-      );
       setLoading(false);
       return;
     }
@@ -537,7 +537,8 @@ function AppContent() {
           <img src="/logo.png" alt="STA" />
           <div>
             <strong>
-              STA<span>PROXY MANAGER</span>
+              STA <b className="brand-ssl">SSL</b>
+              <span>PROXY MANAGER</span>
             </strong>
           </div>
           <span className="brand-version">v{appVersion}</span>
@@ -562,10 +563,13 @@ function AppContent() {
                 <button
                   key={id}
                   className={`nav-item ${page === id ? "active" : ""}`}
+                  data-page={id}
                   onClick={() => navigate(id)}
                   aria-current={page === id ? "page" : undefined}
                 >
-                  <Icon size={18} strokeWidth={1.7} />
+                  <span className="nav-icon" aria-hidden="true">
+                    <Icon size={17} strokeWidth={1.8} />
+                  </span>
                   <span>{t(id)}</span>
                   {id === "nodes" && (
                     <small>{nodes.length.toString().padStart(2, "0")}</small>
@@ -646,6 +650,16 @@ function AppContent() {
           </div>
         </header>
         <main>
+          {!desktop && (
+            <div className="preview-banner">
+              <Info size={17} />
+              <span>
+                {lang === "vi"
+                  ? "Xem trước giao diện · Mở ứng dụng trên máy tính hoặc điện thoại để quản lý máy chủ."
+                  : "Interface preview · Open the desktop or mobile app to manage your servers."}
+              </span>
+            </div>
+          )}
           {error && (
             <div className="error-banner" role="alert">
               <TriangleAlert size={18} />
@@ -685,10 +699,10 @@ function AppContent() {
             <>
               {page === "dashboard" && (
                 <>
-                  <div className="page-heading">
+                  <div className="page-heading overview-heading">
                     <div>
                       <span className="eyebrow">
-                        <span /> INFRASTRUCTURE / OVERVIEW
+                        <ShieldCheck size={15} /> SSL & SSH / CONTROL CENTER
                       </span>
                       <h1>{t("title")}</h1>
                       <p>{t("subtitle")}</p>
@@ -732,7 +746,9 @@ function AppContent() {
                       <section className={`stat-card stat-${i}`} key={detail}>
                         <div>
                           <span>{label}</span>
-                          <Icon size={18} />
+                          <span className="stat-icon">
+                            <Icon size={20} />
+                          </span>
                         </div>
                         <strong>{value.toString().padStart(2, "0")}</strong>
                         <small>
@@ -1196,7 +1212,10 @@ function AppContent() {
                     <LockSettings lang={lang} />
                     <div className="setting-row">
                       <div>
-                        <h3>{t("theme")}</h3>
+                        <h3>
+                          <Palette size={17} />
+                          {t("theme")}
+                        </h3>
                         <p>
                           {t("dark")} / {t("light")} / {t("systemTheme")}
                         </p>
@@ -1213,7 +1232,10 @@ function AppContent() {
                     </div>
                     <div className="setting-row">
                       <div>
-                        <h3>{t("language")}</h3>
+                        <h3>
+                          <Languages size={17} />
+                          {t("language")}
+                        </h3>
                         <p>Tiếng Việt / English</p>
                       </div>
                       <select
@@ -1235,14 +1257,21 @@ function AppContent() {
                         </h3>
                         <p>{t("securityHint")}</p>
                       </div>
-                      <span className="badge success">DPAPI</span>
+                      <span className="badge success">
+                        {/Android/i.test(navigator.userAgent)
+                          ? "Android Keystore"
+                          : "Windows DPAPI"}
+                      </span>
                     </div>
                     <div className="setting-row">
                       <div>
-                        <h3>{t("about")}</h3>
+                        <h3>
+                          <Info size={17} />
+                          {t("about")}
+                        </h3>
                         <p>{t("aboutHint")}</p>
                       </div>
-                      <span className="badge muted">v0.1.0</span>
+                      <span className="badge info">v{appVersion}</span>
                     </div>
                   </section>
                 </>
@@ -1251,7 +1280,7 @@ function AppContent() {
           )}
           <footer className="main-footer">
             <span>
-              STA PROXY MANAGER <span>/</span> {appVersion}
+              {appName.toUpperCase()} <span>/</span> {appVersion}
             </span>
             <span>
               <ShieldCheck size={12} />

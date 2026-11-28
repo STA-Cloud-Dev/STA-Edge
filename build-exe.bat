@@ -8,7 +8,7 @@ if /I "%~1"=="-NoPause" (
   shift
 )
 echo ============================================================
-echo STA Proxy Manager - Windows Build
+echo STA Proxy Manager SSL - Windows Build
 echo ============================================================
 echo Log: "%~dp0output\build.log"
 echo.

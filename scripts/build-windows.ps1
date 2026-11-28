@@ -1,4 +1,4 @@
-param([switch]$SkipChecks, [switch]$NoSetup, [switch]$CheckOnly, [string]$SigningKeyPath)
+param([switch]$SkipChecks, [switch]$NoSetup, [switch]$CheckOnly, [string]$SigningKeyPath, [ValidateSet('Auto','SelfSigned','None')][string]$AuthenticodeMode='Auto')
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $OutputEncoding
@@ -75,6 +75,20 @@ try {
         finally { if ($staProbe) { [Array]::Clear($staProbe,0,$staProbe.Length) } }
     } else { Write-Host 'Updater signing key supplied through environment (value hidden).' }
     $staFrontendHook=(Get-Content -LiteralPath 'src-tauri\tauri.conf.json' -Raw | ConvertFrom-Json).build.beforeBuildCommand
+    $staWindowsConfiguration=(Get-Content -LiteralPath 'src-tauri\tauri.conf.json' -Raw | ConvertFrom-Json).bundle.windows
+    $staUseSelfSigned=$AuthenticodeMode -eq 'SelfSigned' -or ($AuthenticodeMode -eq 'Auto' -and -not $staWindowsConfiguration.signCommand -and -not $staWindowsConfiguration.certificateThumbprint -and (Test-Path -LiteralPath (Join-Path $staRoot '.private-signing\authenticode\sta-cloud-code-signing.pfx')))
+    $staAuthArgs=@()
+    if($staUseSelfSigned) {
+        & (Join-Path $PSScriptRoot 'authenticode.ps1') -Action Info
+        $staAuthOverride=@{bundle=@{windows=@{signCommand=@{cmd='powershell.exe';args=@('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $PSScriptRoot 'authenticode.ps1'),'-Action','Sign','-Path','%1')}}}} | ConvertTo-Json -Depth 8 -Compress
+        $staAuthConfig=Join-Path $staOutput 'authenticode-config.json'
+        [IO.File]::WriteAllText($staAuthConfig,$staAuthOverride,[Text.UTF8Encoding]::new($false))
+        $staAuthArgs=@('--config',$staAuthConfig)
+    } elseif($AuthenticodeMode -eq 'None') {
+        $staAuthConfig=Join-Path $staOutput 'authenticode-config.json'
+        [IO.File]::WriteAllText($staAuthConfig,'{"bundle":{"windows":{"signCommand":null,"certificateThumbprint":null}}}',[Text.UTF8Encoding]::new($false))
+        $staAuthArgs=@('--config',$staAuthConfig)
+    }
     if ($staFrontendHook -ne 'npm run build') { throw 'Tauri beforeBuildCommand must be npm run build so the frontend is rebuilt before the EXE.' }
     Write-Host 'Frontend: Tauri automatically runs npm run build BEFORE compiling the application.'
     if ($CheckOnly) { Write-Host 'Preflight checks passed. No dependencies installed and no build started.'; $staBuildStatus='preflight_success'; return }
@@ -102,11 +116,14 @@ try {
     }
     $staStage = 'Frontend build, Rust compilation and installer signing'
     $staStarted = Get-Date
-    if ($NoSetup) { Run-Checked 'npm.cmd' @('run','tauri','build','--','--ci','--no-bundle') }
-    else { Run-Checked 'npm.cmd' @('run','tauri','build','--','--ci','--bundles','nsis') }
+    if ($NoSetup) { Run-Checked 'npm.cmd' (@('run','tauri','build','--','--ci','--no-bundle')+$staAuthArgs) }
+    else { Run-Checked 'npm.cmd' (@('run','tauri','build','--','--ci','--bundles','nsis')+$staAuthArgs) }
     $binary = Join-Path $staRoot 'windows\src-tauri\target\release\sta-proxy-manager.exe'
     $staStage = 'Export artifacts and generate manifest/checksums'
     if (-not (Test-Path -LiteralPath $binary)) { throw 'Build did not produce an application executable.' }
+    # The bundler restores the original target EXE after signing its packaged
+    # copy. Sign the separately exported standalone EXE as well.
+    if($staUseSelfSigned) { & (Join-Path $PSScriptRoot 'authenticode.ps1') -Action Sign -Path $binary }
     $destination = Join-Path $staOutput $staExeName
     Copy-Item -LiteralPath $binary -Destination $destination -Force
     $artifacts = @($destination)
@@ -120,10 +137,12 @@ try {
         if (-not(Test-Path -LiteralPath $signaturePath)){throw 'Signed updater artifact is missing.'}
         Copy-Item -LiteralPath $signaturePath -Destination "$setupDestination.sig" -Force
         $artifacts += "$setupDestination.sig"
-        $manifest=@{version=$staVersion;notes="STA Proxy Manager $staVersion";pub_date=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');platforms=@{'windows-x86_64'=@{signature=([IO.File]::ReadAllText($signaturePath)).Trim();url="https://github.com/STA-Cloud-Dev/STA-Edge/releases/download/v$staVersion/$staSetupName"}}}
+        $manifest=@{version=$staVersion;notes="STA Proxy Manager SSL $staVersion";pub_date=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');platforms=@{'windows-x86_64'=@{signature=([IO.File]::ReadAllText($signaturePath)).Trim();url="https://github.com/STA-Cloud-Dev/STA-Edge/releases/download/v$staVersion/$staSetupName"}}}
         [IO.File]::WriteAllText((Join-Path $staOutput 'latest.json'),($manifest | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
         $artifacts += (Join-Path $staOutput 'latest.json')
     }
+    $staLegalArchive=& (Join-Path $PSScriptRoot 'export-legal.ps1') -BinaryPath $destination
+    $artifacts += $staLegalArchive
     $artifacts | ForEach-Object { "$(Get-PayloadSha256 $_)  $([IO.Path]::GetFileName($_))" } | Set-Content -LiteralPath (Join-Path $staOutput 'SHA256SUMS.txt') -Encoding ascii
     Write-Host "`nBuild successful:"
     $artifacts | ForEach-Object { Get-Item -LiteralPath $_ | Select-Object Name,Length,FullName } | Format-Table -AutoSize | Out-String -Width 220 | Write-Host

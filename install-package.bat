@@ -7,7 +7,7 @@ if /I "%~1"=="-NoPause" (
   set "STA_INSTALL_PAUSE=0"
   set "STA_INSTALL_ARGS=%STA_INSTALL_ARGS:~9%"
 )
-echo STA Proxy Manager - Windows and Android build packages
+echo STA Proxy Manager SSL - Windows and Android build packages
 echo Missing tools will be downloaded. Existing tools and signing keys are kept.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\install-packages.ps1" %STA_INSTALL_ARGS%
 set "STA_INSTALL_EXIT=%ERRORLEVEL%"

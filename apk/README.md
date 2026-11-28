@@ -1,4 +1,4 @@
-# STA Proxy Manager Android — 0.1.0
+# STA Proxy Manager SSL Android
 
 Android uses the same React UI and Rust modules as Windows; it does not fork SSH/Caddy/Cloud logic. `apk/src-tauri/Cargo.toml` points its library to `windows/src-tauri/src/lib.rs`. The Android bridge in `plugins/sta-mobile` provides Android Keystore AES-GCM, Storage Access Framework key selection and a verified local APK installer.
 

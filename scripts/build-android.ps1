@@ -91,7 +91,7 @@ try{
     $staSignArgs+=$dest
     Run-Android (Join-Path $staRoot 'windows\node_modules\.bin\tauri.cmd') $staSignArgs
     $signature=[IO.File]::ReadAllText("$dest.sig").Trim()
-    $manifest=@{version=$apk.version;url="https://github.com/STA-Cloud-Dev/STA-Edge/releases/download/v$($apk.version)/$name";signature=$signature;notes="STA Proxy Manager Android $($apk.version)"}
+    $manifest=@{version=$apk.version;url="https://github.com/STA-Cloud-Dev/STA-Edge/releases/download/v$($apk.version)/$name";signature=$signature;notes="STA Proxy Manager SSL Android $($apk.version)"}
     [IO.File]::WriteAllText((Join-Path $staOutput 'latest-android.json'),($manifest|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
     $staHashes=@();foreach($file in @($dest,"$dest.sig",(Join-Path $staOutput 'latest-android.json'))){$stream=[IO.File]::OpenRead($file);$sha=[Security.Cryptography.SHA256]::Create();try{$hash=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant();$staHashes+="$hash  $([IO.Path]::GetFileName($file))"}finally{$sha.Dispose();$stream.Dispose()}};$staHashes|Set-Content (Join-Path $staOutput 'SHA256SUMS-Android.txt') -Encoding ASCII
     Write-Host "APK build successful: $dest";$staResult='success'

@@ -28,6 +28,10 @@ android {
     }
     signingConfigs {
         create("release") {
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
+            // No key rotation lineage: v3.1 is not emitted. Leave V4 unchanged.
             val path = System.getenv("STA_ANDROID_KEYSTORE")
             if (path != null) {
                 storeFile = file(path)

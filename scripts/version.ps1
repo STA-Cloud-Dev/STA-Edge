@@ -42,7 +42,7 @@ function Set-Versions([string]$Value){
 if($Version){Set-Versions $Version;exit 0}
 do{
     Write-Host "`n============================================================"
-    Write-Host 'STA Proxy Manager - Current Version'
+    Write-Host 'STA Proxy Manager SSL - Current Version'
     Write-Host "Windows: $(Read-Version 'windows/package.json')"
     Write-Host "Android: $(Read-Version 'apk/package.json')"
     if($ShowOnly){break}

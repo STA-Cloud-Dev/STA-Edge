@@ -1,0 +1,12 @@
+STA Proxy Manager SSL
+Copyright (c) 2026 STA Cloud
+
+Original project code is licensed under the MIT License in LICENSE.
+Third-party components retain their own copyrights and licenses. See
+THIRD_PARTY_NOTICES.md, licenses/manifest.json and licenses/texts/.
+See SOURCE_CODE.md for availability of the source of covered components.
+
+Windows Authenticode, updater Minisign and Android APK signing are separate
+mechanisms. A self-signed STA Cloud Authenticode certificate is not a
+publicly trusted CA/SignPath certificate. No SignPath sponsorship or
+certificate approval is claimed.

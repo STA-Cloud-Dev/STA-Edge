@@ -5,7 +5,7 @@ function Invoke-StaDownload([string]$Url, [string]$Destination) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $Destination) -Force | Out-Null
     Write-Host "Connecting: $Url"
     $staRequest=[Net.HttpWebRequest]::Create($Url)
-    $staRequest.UserAgent='STA-Edge-PackageInstaller/0.1.0'
+    $staRequest.UserAgent='STA-Proxy-Manager-SSL-PackageInstaller'
     $staRequest.Timeout=30000
     $staRequest.ReadWriteTimeout=60000
     $staResponse=$null

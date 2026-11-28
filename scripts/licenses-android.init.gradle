@@ -1,0 +1,27 @@
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+allprojects {
+    afterEvaluate { project ->
+        if (project.path == ':app') {
+            project.tasks.register('staLicenseInventory') {
+                doLast {
+                    // Resolve the component graph, not AGP's ambiguous secondary
+                    // artifacts (classes, lint model and locale-list variants).
+                    def artifacts = project.configurations.getByName('arm64ReleaseRuntimeClasspath')
+                        .incoming.resolutionResult.allComponents.findAll {
+                            it.id instanceof ModuleComponentIdentifier
+                        }.collect { component ->
+                            def id = component.id
+                            [group: id.group, name: id.module, version: id.version,
+                             cacheRoot: new File(gradle.gradleUserHomeDir, 'caches/modules-2/files-2.1').absolutePath]
+                        }.sort { a, b -> "${a.group}:${a.name}" <=> "${b.group}:${b.name}" }
+                    def output = System.getenv('STA_LICENSE_INVENTORY')
+                    if (!output) throw new GradleException('STA_LICENSE_INVENTORY is required')
+                    new File(output).text = JsonOutput.prettyPrint(JsonOutput.toJson(artifacts))
+                    println "Exported ${artifacts.size()} Android runtime artifacts"
+                }
+            }
+        }
+    }
+}

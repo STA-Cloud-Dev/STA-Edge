@@ -1,4 +1,4 @@
-import { appVersion } from "../version";
+import { appName, appVersion } from "../version";
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { Download, RefreshCw, ShieldCheck } from "lucide-react";
@@ -122,7 +122,9 @@ export function Updates({
         <div>
           <span className="eyebrow">SYSTEM / UPDATES</span>
           <h1>Check Update</h1>
-          <p>STA Proxy Manager · v{appVersion}</p>
+          <p>
+            {appName} · v{appVersion}
+          </p>
         </div>
         <Button
           disabled={busy}

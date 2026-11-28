@@ -1,9 +1,10 @@
 [package]
 name = "tauri-plugin-sta-mobile"
-version = "0.1.1"
+version = "0.1.2"
 authors = [ "STA Cloud" ]
 description = ""
 edition = "2024"
+license = "MIT"
 rust-version = "1.90"
 exclude = ["/examples", "/dist-js", "/guest-js", "/node_modules"]
 links = "tauri-plugin-sta-mobile"
