@@ -3,7 +3,7 @@
 ## 0.1.3 — build maintenance
 
 - Enable Android release V4 explicitly alongside V2/V3; export and verify the matching `.apk.idsig` and include its checksum.
-- Avoid Kotlin incremental cache serialization across Windows drive roots while retaining same-drive module caches.
+- Disable Kotlin incremental compilation for the Android project to avoid cross-drive cache failures. Use the Gradle-produced V4 signature directly.
 - Remove the obsolete missing-ProGuard-rule bypass; isolate required Android 8 compatibility API suppressions.
 - Clarify self-signed Authenticode trust messages. Changes in this section have not yet been build-tested.
 

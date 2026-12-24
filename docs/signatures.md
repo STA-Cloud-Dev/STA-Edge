@@ -2,7 +2,7 @@
 
 Android release policy: V1 disabled; V2, V3 and V4 explicitly enabled. Keep the current keystore with no rotation lineage, so V3.1 is not used. These settings apply to newly built APKs; they do not modify previously generated packages or detached updater signatures.
 
-The Android build exports `app.apk.idsig` alongside the final APK, includes it in SHA256SUMS-Android.txt and verifies the pair through the SDK ApkVerifier API. It uses `apksigner --v4-signing-enabled only` to generate the sidecar without changing the already-signed APK; a before/after SHA256 check enforces that invariant before creating the updater `.sig`. A plain CLI verification that is not given the sidecar can report V4=false even when a valid V4 file exists. The build-host Java verifier is compiled only when the user starts a build and is never included in the APK.
+The Android build exports `app.apk.idsig` alongside the final APK, includes it in SHA256SUMS-Android.txt and verifies the pair through the SDK ApkVerifier API. Gradle produces the APK and V4 sidecar together. The export verifies the pair and compares both files after copying before generating the updater signature. A plain CLI verification that is not given the sidecar can report V4=false even when a valid V4 file exists. The build-host Java verifier is compiled only when the user starts a build and is never included in the APK.
 
 V4 supports incremental installs; normal APK installation and the current in-app updater still use V2/V3 plus the separate updater `.sig`. Upload the `.apk.idsig` as an additional release asset if publishing the incremental-install sidecar (11 assets when retaining the previous ten). Do not substitute it for `.apk.sig`.
 

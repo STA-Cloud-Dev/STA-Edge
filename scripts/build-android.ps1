@@ -79,22 +79,24 @@ try{
     $artifact=Get-ChildItem (Join-Path $staRoot 'apk\src-tauri\gen\android\app\build\outputs\apk') -Filter '*release*.apk' -Recurse|Where-Object Name -NotMatch 'unsigned'|Sort-Object LastWriteTime -Descending|Select-Object -First 1
     if(-not $artifact){throw 'No signed release APK was produced.'}
     $name="STA-Proxy-Manager-Android-arm64-V$($apk.version.Replace('.','-')).apk";$dest=Join-Path $staOutput $name
-    $apksigner=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\apksigner.bat'
-    Copy-Item -LiteralPath $artifact.FullName -Destination $dest -Force
-    # Generate V4 for the exact exported APK with the original release key.
-    # "only" leaves the embedded V2/V3 signatures and APK bytes unchanged.
-    $staApkHash=Get-AndroidSha256 $dest
-    Run-Android $apksigner @('sign','--v4-signing-enabled','only','--ks',$store,'--ks-key-alias',$env:STA_ANDROID_KEY_ALIAS,'--ks-pass','env:STA_ANDROID_STORE_PASSWORD','--key-pass','env:STA_ANDROID_STORE_PASSWORD',$dest)
-    if((Get-AndroidSha256 $dest) -ne $staApkHash){throw 'V4 generation unexpectedly changed APK bytes.'}
+    # Gradle signs the APK and emits its matching V4 sidecar in the same task.
+    # Verify both before exposing either artifact in the release directory.
+    $staIdsigSource=$artifact.FullName+'.idsig'
+    if(-not(Test-Path -LiteralPath $staIdsigSource -PathType Leaf)){
+        throw "Gradle did not produce the V4 signature: $staIdsigSource. Check enableV4Signing in the release signing config."
+    }
     $staIdsig="$dest.idsig"
-    if(-not(Test-Path -LiteralPath $staIdsig)){throw 'V4 .idsig is missing for the exported APK.'}
-    # CLI verify does not supply an external V4 file. Use the SDK verifier API
-    # to validate the .idsig/APK pair and enforce the complete release policy.
     $staApksigJar=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\lib\apksigner.jar'
     $staVerifierClasses=Join-Path $staRoot '.tools\apk-verifier\classes'
     New-Item -ItemType Directory -Path $staVerifierClasses -Force | Out-Null
     Run-Android (Join-Path $env:JAVA_HOME 'bin\javac.exe') @('--release','17','-cp',$staApksigJar,'-d',$staVerifierClasses,(Join-Path $PSScriptRoot 'java\StaApkVerifier.java'))
-    Run-Android (Join-Path $env:JAVA_HOME 'bin\java.exe') @('-cp',"$staVerifierClasses;$staApksigJar",'vn.stacloud.build.StaApkVerifier',$dest,$staIdsig)
+    Run-Android (Join-Path $env:JAVA_HOME 'bin\java.exe') @('-cp',"$staVerifierClasses;$staApksigJar",'vn.stacloud.build.StaApkVerifier',$artifact.FullName,$staIdsigSource)
+    Copy-Item -LiteralPath $artifact.FullName -Destination $dest -Force
+    Copy-Item -LiteralPath $staIdsigSource -Destination $staIdsig -Force
+    if((Get-AndroidSha256 $dest) -ne (Get-AndroidSha256 $artifact.FullName) -or
+       (Get-AndroidSha256 $staIdsig) -ne (Get-AndroidSha256 $staIdsigSource)){
+        throw 'Exported APK or V4 signature differs from the verified Gradle output.'
+    }
     if(-not $env:TAURI_SIGNING_PRIVATE_KEY){
         $keyPath=Join-Path $signing 'updater.key.dpapi';if(-not(Test-Path $keyPath)){$keyPath=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'STACloud\STA-Edge\signing\updater.key.dpapi'}
         if(-not(Test-Path $keyPath)){throw 'Original updater signing key is missing. Supply TAURI_SIGNING_PRIVATE_KEY or restore the original DPAPI key.'}
