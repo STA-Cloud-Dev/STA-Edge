@@ -1,6 +1,6 @@
 [package]
 name = "sta-proxy-manager-android"
-version = "0.1.2"
+version = "0.1.4"
 edition = "2021"
 license = "MIT"
 build = "../../windows/src-tauri/build.rs"

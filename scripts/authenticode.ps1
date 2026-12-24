@@ -97,5 +97,9 @@ try {
     $staUntrustedRoot=[ComponentModel.Win32Exception]::new([int]0x800B0109).Message
     $staAccepted=$staResult.Status -eq 'Valid' -or $staResult.Status -eq 'NotTrusted' -or ($staResult.Status -eq 'UnknownError' -and $staResult.StatusMessage.Trim().TrimEnd('.') -eq $staUntrustedRoot.Trim().TrimEnd('.'))
     if (-not $staResult.SignerCertificate -or $staResult.SignerCertificate.Thumbprint -ne $staCertificate.Thumbprint -or -not $staAccepted) { throw "Authenticode signing failed: $($staResult.Status) $($staResult.StatusMessage)" }
-    Write-Host "Authenticode self-signed: $staPath | Trust status: $($staResult.Status)"
+    if($staResult.Status -eq 'Valid') {
+        Write-Host "Authenticode signed: $staPath | Windows trust: Valid"
+    } else {
+        Write-Host "Authenticode self-signed: $staPath | Signature applied; Windows does not trust this self-signed certificate (status: $($staResult.Status))."
+    }
 } finally { $staCertificate.Dispose() }

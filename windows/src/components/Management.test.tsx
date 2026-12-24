@@ -139,6 +139,45 @@ describe("remote operations require review and confirmation", () => {
       }),
     );
   });
+  it("summarizes a complex site deletion and keeps cancellation read-only", async () => {
+    const site = {
+      file: node.caddyfile,
+      start: 2,
+      end: 97,
+      addresses: ["drive.test"],
+      upstreams: ["127.0.0.1:25000"],
+      simple: false,
+      ssl: "auto",
+      compression: true,
+      accessLog: false,
+      body: "drive.test { ... }",
+    };
+    call.mockImplementation(async (command) => {
+      if (command === "load_configuration")
+        return {
+          main: site.file,
+          documents: [{ path: site.file, content: site.body }],
+          sites: [site],
+          checksum: "fixture",
+        };
+      return {
+        token: "review",
+        diff: "@@ -1 +0,0 @@\n-drive.test {\n-}",
+        validation: "OK",
+      };
+    });
+    render(<Management {...props} page="domains" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Xóa Domain" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("drive.test")).toBeTruthy();
+    expect(dialog.getByText("127.0.0.1:25000")).toBeTruthy();
+    expect(dialog.getByText(/Bản ghi DNS và chứng chỉ Certbot/)).toBeTruthy();
+    expect(dialog.getByText(/Chi tiết thay đổi/).closest("details")?.open).toBe(
+      false,
+    );
+    fireEvent.click(dialog.getByRole("button", { name: "Hủy" }));
+    expect(call.mock.calls.some(([cmd]) => cmd === "apply_change")).toBe(false);
+  });
   it("requires a validated diff before applying a Domain", async () => {
     call.mockImplementation(async (command) => {
       if (command === "load_configuration")
@@ -166,14 +205,16 @@ describe("remote operations require review and confirmation", () => {
     fireEvent.change(screen.getByLabelText("Domain / Subdomain"), {
       target: { value: "a.test" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Validate & Xem Diff" }),
+    fireEvent.click(screen.getByRole("button", { name: "Xem trước thay đổi" }));
+    const review = within(
+      await screen.findByRole("dialog", { name: "Thêm tên miền" }),
     );
-    await screen.findByText("Xác nhận cấu hình");
+    expect(review.getByText("a.test")).toBeTruthy();
+    expect(review.getByText("127.0.0.1:3000")).toBeTruthy();
     expect(
       call.mock.calls.some(([command]) => command === "apply_change"),
     ).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận áp dụng" }));
+    fireEvent.click(review.getByRole("button", { name: "Thêm tên miền" }));
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith("apply_change", {
         token: "fixture-preview",

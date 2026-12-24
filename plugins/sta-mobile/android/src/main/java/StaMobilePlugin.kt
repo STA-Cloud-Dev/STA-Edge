@@ -3,6 +3,8 @@ package vn.stacloud.mobile
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.PackageInfo
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -31,6 +33,16 @@ import javax.crypto.spec.GCMParameterSpec
 class StaUpdateFileProvider:FileProvider()
 @TauriPlugin
 class StaMobilePlugin(private val activity:Activity):Plugin(activity){
+  // These legacy fields are required on Android 8.x (our minimum is API 26).
+  // Keep suppression local to the guarded compatibility helpers.
+  @Suppress("DEPRECATION")
+  private fun legacySignatureFlags():Int = PackageManager.GET_SIGNATURES
+  @Suppress("DEPRECATION")
+  private fun legacyVersionCode(info:PackageInfo):Long = info.versionCode.toLong()
+  @Suppress("DEPRECATION")
+  private fun legacySigners(info:PackageInfo):Array<Signature>? = info.signatures
+  private fun versionCode(info:PackageInfo):Long = if(Build.VERSION.SDK_INT>=28)info.longVersionCode else legacyVersionCode(info)
+  private fun apkSigners(info:PackageInfo):Array<Signature>? = if(Build.VERSION.SDK_INT>=28)info.signingInfo?.apkContentsSigners else legacySigners(info)
   private val alias="sta-proxy-manager-credentials-v1"
   private fun key():SecretKey{
     val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
@@ -47,15 +59,15 @@ class StaMobilePlugin(private val activity:Activity):Plugin(activity){
   @Command fun installApk(invoke:Invoke){try{
     val args=invoke.parseArgs(InstallArgs::class.java);val file=File(args.path).canonicalFile;val root=File(activity.cacheDir,"sta-updates").canonicalFile
     require(file.parentFile==root&&file.isFile&&file.extension=="apk")
-    val flags=if(Build.VERSION.SDK_INT>=28)PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+    val flags=if(Build.VERSION.SDK_INT>=28)PackageManager.GET_SIGNING_CERTIFICATES else legacySignatureFlags()
     val archive=activity.packageManager.getPackageArchiveInfo(file.path,flags)?:throw IllegalArgumentException("Invalid APK")
     require(archive.packageName==activity.packageName){"APK package ID differs; data would not be preserved"}
     val current=activity.packageManager.getPackageInfo(activity.packageName,flags)
-    val nextCode=if(Build.VERSION.SDK_INT>=28)archive.longVersionCode else archive.versionCode.toLong()
-    val oldCode=if(Build.VERSION.SDK_INT>=28)current.longVersionCode else current.versionCode.toLong()
+    val nextCode=versionCode(archive)
+    val oldCode=versionCode(current)
     require(nextCode>oldCode&&archive.versionName==args.version){"APK version is not newer"}
-    val newSigners=if(Build.VERSION.SDK_INT>=28)archive.signingInfo?.apkContentsSigners else archive.signatures
-    val oldSigners=if(Build.VERSION.SDK_INT>=28)current.signingInfo?.apkContentsSigners else current.signatures
+    val newSigners=apkSigners(archive)
+    val oldSigners=apkSigners(current)
     require(!newSigners.isNullOrEmpty()&&!oldSigners.isNullOrEmpty())
     fun signatures(signers:Array<android.content.pm.Signature>)=signers.map{Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(it.toByteArray()),Base64.NO_WRAP)}.toSet()
     require(signatures(newSigners!!)==signatures(oldSigners!!)){"APK signing certificate differs"}

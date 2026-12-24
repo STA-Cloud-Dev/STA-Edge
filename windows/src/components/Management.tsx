@@ -64,6 +64,29 @@ interface Preview {
   diff: string;
   validation: string;
 }
+type Change = {
+  operation: "add" | "edit" | "delete" | "editor";
+  file: string;
+  start: number | null;
+  end: number | null;
+  content: string | null;
+  domain:
+    | (Omit<
+        DomainForm,
+        "domains" | "upstreams" | "certificate" | "privateKey"
+      > & {
+        domains: string[];
+        upstreams: string[];
+        certificate: string | null;
+        privateKey: string | null;
+      })
+    | null;
+};
+type Review = Preview & {
+  change?: Change;
+  before?: Site;
+  backup?: string;
+};
 interface Certificate {
   name: string;
   domains: string[];
@@ -152,7 +175,7 @@ export function Management({
   const [graph, setGraph] = useState<Graph | null>(null);
   const [file, setFile] = useState("");
   const [content, setContent] = useState("");
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreview] = useState<Review | null>(null);
   const [mode, setMode] = useState("reload");
   const [domain, setDomain] = useState<{
     site: Site | null;
@@ -267,14 +290,20 @@ export function Management({
     );
     await refreshTasks();
   }
-  async function prepare(request: Record<string, unknown>) {
+  async function prepare(request: Change) {
     if (!node || !graph) return;
-    setPreview(
-      await invoke<Preview>("prepare_change", {
-        id: node.id,
-        request: { expected: graph.checksum, ...request },
-      }),
+    const before = graph.sites.find(
+      (site) =>
+        site.file === request.file &&
+        site.start === request.start &&
+        site.end === request.end,
     );
+    const result = await invoke<Preview>("prepare_change", {
+      id: node.id,
+      request: { expected: graph.checksum, ...request },
+    });
+    setMode("reload");
+    setPreview({ ...result, change: request, before });
   }
   function service(action: string) {
     if (!node) return;
@@ -316,7 +345,6 @@ export function Management({
           accessLog: f.accessLog,
         },
       });
-      setDomain(null);
     });
   }
   function updateDomain(key: keyof DomainForm, value: string | boolean) {
@@ -334,6 +362,15 @@ export function Management({
     health: "DNS / HTTPS Health",
     packages: "Package Manager",
   }[page];
+  const operation = preview?.change?.operation ?? "restore";
+  const deleting = operation === "delete";
+  const reviewTitle = {
+    add: words("Thêm tên miền", "Add domains"),
+    edit: words("Sửa cấu hình tên miền", "Edit domain settings"),
+    delete: words("Xóa cấu hình tên miền?", "Delete domain configuration?"),
+    editor: words("Lưu thay đổi Caddyfile", "Save Caddyfile changes"),
+    restore: words("Khôi phục cấu hình", "Restore configuration"),
+  }[operation];
   const selectedNode = node
     ? `${node.name} · ${node.host}:${node.port}`
     : words("Chọn Node để tiếp tục", "Select a Node to continue");
@@ -610,7 +647,7 @@ export function Management({
                   }
                 >
                   <ShieldCheck size={15} />
-                  {words("Validate & Xem Diff", "Validate & Preview")}
+                  {words("Xem trước thay đổi", "Review changes")}
                 </Button>
               </div>
               <section className="panel editor-panel">
@@ -920,17 +957,20 @@ export function Management({
                         variant="outline"
                         disabled={busy}
                         onClick={() =>
-                          perform(async () =>
-                            setPreview(
-                              await invoke<Preview>("prepare_restore", {
+                          perform(async () => {
+                            const result = await invoke<Preview>(
+                              "prepare_restore",
+                              {
                                 id: node.id,
                                 backup: b.id,
-                              }),
-                            ),
-                          )
+                              },
+                            );
+                            setMode("reload");
+                            setPreview({ ...result, backup: b.id });
+                          })
                         }
                       >
-                        {words("Xem Diff & Khôi phục", "Preview restore")}
+                        {words("Xem trước bản khôi phục", "Preview restore")}
                       </Button>
                     </article>
                   ))}
@@ -947,7 +987,7 @@ export function Management({
           )}
         </>
       )}
-      {domain && (
+      {domain && !preview && (
         <Modal
           open
           title={
@@ -1043,7 +1083,7 @@ export function Management({
               </Button>
               <Button disabled={busy}>
                 {busy && <LoaderCircle size={15} className="spin" />}
-                {words("Validate & Xem Diff", "Validate & Preview")}
+                {words("Xem trước thay đổi", "Review changes")}
               </Button>
             </footer>
           </form>
@@ -1052,29 +1092,49 @@ export function Management({
       {preview && (
         <Modal
           open
-          title={words("Xác nhận cấu hình", "Review configuration change")}
-          description={`${selectedNode} · ${preview.summary}`}
+          title={reviewTitle}
+          description={selectedNode}
           onClose={() => !busy && setPreview(null)}
         >
-          <pre className="config-diff">
-            {preview.diff || words("Không có khác biệt.", "No changes.")}
-          </pre>
-          <details className="validation-output">
-            <summary>Validation</summary>
-            <pre>{preview.validation || "Valid"}</pre>
-          </details>
+          <ChangeSummary review={preview} vi={vi} />
           <label>
             {words("Sau khi lưu", "After saving")}
-            <select value={mode} onChange={(e) => setMode(e.target.value)}>
-              <option value="reload">Save & Reload Caddy</option>
-              <option value="save">Save only (no reload)</option>
-              <option value="restart">Save & Restart Caddy</option>
+            <select
+              disabled={busy}
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+            >
+              <option value="reload">
+                {words("Nạp lại cấu hình Caddy", "Reload Caddy")}
+              </option>
+              <option value="save">
+                {words("Chỉ lưu vào file", "Save file only")}
+              </option>
+              <option value="restart">
+                {words("Khởi động lại Caddy", "Restart Caddy")}
+              </option>
             </select>
           </label>
           <p className="management-hint">
+            {mode === "save"
+              ? words(
+                  "Caddy tiếp tục dùng cấu hình hiện tại cho đến lần nạp lại.",
+                  "Caddy keeps the current settings until its next reload.",
+                )
+              : mode === "restart"
+                ? words(
+                    "Caddy sẽ khởi động lại. Các trang trên máy chủ có thể gián đoạn trong chốc lát.",
+                    "Restarting Caddy may briefly interrupt sites on this server.",
+                  )
+                : words(
+                    "Caddy sẽ nạp cấu hình mới mà không cần khởi động lại.",
+                    "Caddy will reload the new settings without restarting.",
+                  )}
+          </p>
+          <p className="review-safety">
             {words(
-              "Xác nhận này cho phép backup, validate lại, ghi atomic và thao tác Caddy đã chọn. Nếu cấu hình bị thay đổi, tác vụ sẽ dừng.",
-              "Confirm backup, re-validation, atomic writes and the selected Caddy action. Concurrent changes abort the task.",
+              "Ứng dụng sẽ sao lưu trước khi ghi và dừng nếu file đã thay đổi.",
+              "A backup is made before writing. If the file has changed, the operation stops.",
             )}
           </p>
           {error && <p className="error-box">{error}</p>}
@@ -1084,9 +1144,12 @@ export function Management({
               disabled={busy}
               onClick={() => setPreview(null)}
             >
-              {words("Hủy", "Cancel")}
+              {domain
+                ? words("Quay lại sửa", "Back to edit")
+                : words("Hủy", "Cancel")}
             </Button>
             <Button
+              variant={deleting ? "destructive" : "default"}
               disabled={busy || !preview.diff}
               onClick={() =>
                 perform(async () => {
@@ -1096,6 +1159,7 @@ export function Management({
                     confirm: true,
                   });
                   setPreview(null);
+                  setDomain(null);
                   setGraph((old) =>
                     old
                       ? {
@@ -1111,8 +1175,14 @@ export function Management({
                 })
               }
             >
-              <Save size={15} />
-              {words("Xác nhận áp dụng", "Confirm & Apply")}
+              {deleting ? <Trash2 size={15} /> : <Save size={15} />}
+              {deleting
+                ? words("Xóa cấu hình", "Delete configuration")
+                : operation === "add"
+                  ? words("Thêm tên miền", "Add domains")
+                  : operation === "restore"
+                    ? words("Khôi phục", "Restore")
+                    : words("Lưu thay đổi", "Save changes")}
             </Button>
           </footer>
         </Modal>
@@ -1393,5 +1463,158 @@ export function Management({
         </Modal>
       )}
     </>
+  );
+}
+
+function ChangeSummary({ review, vi }: { review: Review; vi: boolean }) {
+  const w = (a: string, b: string) => (vi ? a : b);
+  const { change, before, diff, validation } = review;
+  const after = change?.domain;
+  const removing = change?.operation === "delete";
+  const manual = !change || change.operation === "editor";
+  const lines = diff.split("\n");
+  const kind = (line: string) =>
+    /^(--- |\+\+\+ |@@)/.test(line)
+      ? "context"
+      : line.startsWith("+")
+        ? "insert"
+        : line.startsWith("-")
+          ? "remove"
+          : "plain";
+  const added = lines.filter((line) => kind(line) === "insert").length;
+  const removed = lines.filter((line) => kind(line) === "remove").length;
+  const flag = (v: boolean) => (v ? w("Bật", "On") : w("Tắt", "Off"));
+  const tls = (value: string) =>
+    value === "http"
+      ? "HTTP"
+      : value === "auto"
+        ? w("HTTPS tự động", "Automatic HTTPS")
+        : value === "certbot"
+          ? "Certbot"
+          : w("Chứng chỉ riêng", "Custom certificate");
+  const oldNames = before?.addresses.join(", ");
+  const names = after?.domains.join(", ") ?? oldNames;
+  const row = (label: string, old?: string | null, next?: string | null) => {
+    if (!old && !next) return null;
+    const changed = change?.operation === "edit" && old !== next;
+    return (
+      <div className="review-row">
+        <dt>{label}</dt>
+        <dd>
+          {changed ? (
+            <>
+              <span className="review-old">
+                {w("Trước", "Before")} · {old || "—"}
+              </span>
+              <span className="review-new">
+                {w("Sau", "After")} · {next || "—"}
+              </span>
+            </>
+          ) : (
+            next || old
+          )}
+        </dd>
+      </div>
+    );
+  };
+  return (
+    <div className="change-review">
+      <div className={removing ? "review-card removing" : "review-card"}>
+        <strong>{names || change?.file || review.summary}</strong>
+        {names && <code>{change?.file}</code>}
+        {review.backup && (
+          <p>
+            {w(
+              "Các file thay đổi sẽ được thay bằng nội dung trong bản sao lưu.",
+              "Changed files will be replaced with the backed-up contents.",
+            )}
+          </p>
+        )}
+        {removing && (
+          <p>
+            {w(
+              "Sau khi áp dụng, Caddy sẽ bỏ toàn bộ khối cấu hình này, kể cả các quy tắc nâng cao. Bản ghi DNS và chứng chỉ Certbot vẫn được giữ.",
+              "Applying this removes the entire site block, including advanced rules. DNS records and Certbot certificates are kept.",
+            )}
+          </p>
+        )}
+        {!manual && (
+          <dl>
+            {after &&
+              before &&
+              oldNames !== names &&
+              row(w("Tên miền", "Domain"), oldNames, names)}
+            {row(
+              w("Chuyển đến", "Proxy destination"),
+              before?.upstreams.join(", "),
+              after?.upstreams.join(", "),
+            )}
+            {(before?.simple !== false || after) && (
+              <>
+                {row(
+                  "SSL / TLS",
+                  before && tls(before.ssl),
+                  after && tls(after.ssl),
+                )}
+                {row(
+                  w("Chứng chỉ", "Certificate"),
+                  before?.certificate,
+                  after?.certificate,
+                )}
+                {row(
+                  w("File khóa", "Key file"),
+                  before?.privateKey,
+                  after?.privateKey,
+                )}
+                {row(
+                  w("Nén dữ liệu", "Compression"),
+                  before && flag(before.compression),
+                  after && flag(after.compression),
+                )}
+                {row(
+                  w("Nhật ký truy cập", "Access log"),
+                  before && flag(before.accessLog),
+                  after && flag(after.accessLog),
+                )}
+              </>
+            )}
+          </dl>
+        )}
+        {!diff && (
+          <p>{w("Không có thay đổi để lưu.", "No changes to save.")}</p>
+        )}
+      </div>
+      {diff && (
+        <details className="review-details" open={manual}>
+          <summary>
+            {w("Chi tiết thay đổi", "Change details")} ·{" "}
+            <span className="review-new">
+              +{added} {w("dòng thêm", "added")}
+            </span>{" "}
+            ·{" "}
+            <span className="review-old">
+              −{removed} {w("dòng bỏ", "removed")}
+            </span>
+          </summary>
+          <pre className="config-diff">
+            {lines.map((line, i) => (
+              <span className={"diff-" + kind(line)} key={i}>
+                {line}
+                {"\n"}
+              </span>
+            ))}
+          </pre>
+        </details>
+      )}
+      <details className="validation-output">
+        <summary>
+          {w(
+            "Caddy đã kiểm tra cấu hình thành công",
+            "Caddy configuration check passed",
+          )}
+        </summary>
+        <pre>{validation || "OK"}</pre>
+      </details>
+    </div>
   );
 }

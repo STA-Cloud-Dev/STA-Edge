@@ -2423,3 +2423,105 @@ select {
     transition: none !important;
   }
 }
+
+.change-review {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.review-card {
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan);
+  border-radius: 10px;
+  padding: 15px 17px;
+}
+.review-card.removing {
+  border-left-color: var(--red);
+}
+.review-card > strong {
+  display: block;
+  font-size: 16px;
+}
+.review-card > code {
+  font-size: 11px;
+  color: var(--muted);
+}
+.review-card > p {
+  margin-top: 10px;
+}
+.review-card dl {
+  margin: 12px 0 0;
+}
+.review-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 32%) minmax(0, 1fr);
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.review-row dt,
+.review-safety {
+  color: var(--muted);
+}
+.review-row dd {
+  margin: 0;
+  font-weight: 600;
+}
+.review-row dd span {
+  display: block;
+}
+.review-details {
+  margin-top: 12px;
+}
+.change-review summary {
+  cursor: pointer;
+  padding: 7px 0;
+  font-weight: 600;
+}
+.change-review .validation-output {
+  margin: 4px 0 15px;
+  color: var(--green);
+  font-size: 12px;
+}
+.change-review .validation-output pre {
+  color: var(--muted);
+}
+.review-old,
+.diff-remove {
+  color: var(--red);
+}
+.review-new,
+.diff-insert {
+  color: var(--green);
+}
+.diff-context {
+  color: var(--muted);
+}
+.change-review .config-diff {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  max-height: min(32vh, 300px);
+  margin: 4px 0;
+}
+.review-safety {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+@media (max-width: 480px) {
+  .review-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .review-card {
+    padding: 12px;
+  }
+  .modal-content:has(.change-review) footer {
+    flex-wrap: wrap;
+  }
+  .modal-content:has(.change-review) footer button {
+    min-height: 44px;
+  }
+}

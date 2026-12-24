@@ -31,7 +31,8 @@ android {
             enableV1Signing = false
             enableV2Signing = true
             enableV3Signing = true
-            // No key rotation lineage: v3.1 is not emitted. Leave V4 unchanged.
+            enableV4Signing = true
+            // No rotation lineage: v3.1 is not emitted. V4 is a separate .idsig.
             val path = System.getenv("STA_ANDROID_KEYSTORE")
             if (path != null) {
                 storeFile = file(path)

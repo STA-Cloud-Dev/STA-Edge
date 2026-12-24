@@ -9,6 +9,7 @@ Start-Transcript -Path (Join-Path $staOutput 'android-build.log') -Force|Out-Nul
 $staResult='failed'
 function Run-Android([string]$Program,[string[]]$Arguments){Write-Host "`n>>> $Program $($Arguments -join ' ')"; $previous=$ErrorActionPreference;try{$ErrorActionPreference='Continue';& $Program @Arguments 2>&1|ForEach-Object {if($_ -is [Management.Automation.ErrorRecord]){Write-Host $_.Exception.Message}else{Write-Host $_}};$code=$LASTEXITCODE}finally{$ErrorActionPreference=$previous};if($code -ne 0){throw "$Program failed (exit $code)."}}
 function Read-ActiveBuildLog([string]$Path){$stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite);$reader=[IO.StreamReader]::new($stream);try{return $reader.ReadToEnd()}finally{$reader.Dispose();$stream.Dispose()}}
+function Get-AndroidSha256([string]$Path){$stream=[IO.File]::OpenRead($Path);$sha=[Security.Cryptography.SHA256]::Create();try{return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose();$stream.Dispose()}}
 try{
     if (-not $CheckOnly) { & (Join-Path $PSScriptRoot 'install-packages.ps1') -Platform Android -LockHeld }
     . (Join-Path $PSScriptRoot 'android-env.ps1')
@@ -78,8 +79,22 @@ try{
     $artifact=Get-ChildItem (Join-Path $staRoot 'apk\src-tauri\gen\android\app\build\outputs\apk') -Filter '*release*.apk' -Recurse|Where-Object Name -NotMatch 'unsigned'|Sort-Object LastWriteTime -Descending|Select-Object -First 1
     if(-not $artifact){throw 'No signed release APK was produced.'}
     $name="STA-Proxy-Manager-Android-arm64-V$($apk.version.Replace('.','-')).apk";$dest=Join-Path $staOutput $name
-    $apksigner=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\apksigner.bat';Run-Android $apksigner @('verify','--verbose',$artifact.FullName)
+    $apksigner=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\apksigner.bat'
     Copy-Item -LiteralPath $artifact.FullName -Destination $dest -Force
+    # Generate V4 for the exact exported APK with the original release key.
+    # "only" leaves the embedded V2/V3 signatures and APK bytes unchanged.
+    $staApkHash=Get-AndroidSha256 $dest
+    Run-Android $apksigner @('sign','--v4-signing-enabled','only','--ks',$store,'--ks-key-alias',$env:STA_ANDROID_KEY_ALIAS,'--ks-pass','env:STA_ANDROID_STORE_PASSWORD','--key-pass','env:STA_ANDROID_STORE_PASSWORD',$dest)
+    if((Get-AndroidSha256 $dest) -ne $staApkHash){throw 'V4 generation unexpectedly changed APK bytes.'}
+    $staIdsig="$dest.idsig"
+    if(-not(Test-Path -LiteralPath $staIdsig)){throw 'V4 .idsig is missing for the exported APK.'}
+    # CLI verify does not supply an external V4 file. Use the SDK verifier API
+    # to validate the .idsig/APK pair and enforce the complete release policy.
+    $staApksigJar=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\lib\apksigner.jar'
+    $staVerifierClasses=Join-Path $staRoot '.tools\apk-verifier\classes'
+    New-Item -ItemType Directory -Path $staVerifierClasses -Force | Out-Null
+    Run-Android (Join-Path $env:JAVA_HOME 'bin\javac.exe') @('--release','17','-cp',$staApksigJar,'-d',$staVerifierClasses,(Join-Path $PSScriptRoot 'java\StaApkVerifier.java'))
+    Run-Android (Join-Path $env:JAVA_HOME 'bin\java.exe') @('-cp',"$staVerifierClasses;$staApksigJar",'vn.stacloud.build.StaApkVerifier',$dest,$staIdsig)
     if(-not $env:TAURI_SIGNING_PRIVATE_KEY){
         $keyPath=Join-Path $signing 'updater.key.dpapi';if(-not(Test-Path $keyPath)){$keyPath=Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'STACloud\STA-Edge\signing\updater.key.dpapi'}
         if(-not(Test-Path $keyPath)){throw 'Original updater signing key is missing. Supply TAURI_SIGNING_PRIVATE_KEY or restore the original DPAPI key.'}
@@ -93,7 +108,7 @@ try{
     $signature=[IO.File]::ReadAllText("$dest.sig").Trim()
     $manifest=@{version=$apk.version;url="https://github.com/STA-Cloud-Dev/STA-Edge/releases/download/v$($apk.version)/$name";signature=$signature;notes="STA Proxy Manager SSL Android $($apk.version)"}
     [IO.File]::WriteAllText((Join-Path $staOutput 'latest-android.json'),($manifest|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
-    $staHashes=@();foreach($file in @($dest,"$dest.sig",(Join-Path $staOutput 'latest-android.json'))){$stream=[IO.File]::OpenRead($file);$sha=[Security.Cryptography.SHA256]::Create();try{$hash=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant();$staHashes+="$hash  $([IO.Path]::GetFileName($file))"}finally{$sha.Dispose();$stream.Dispose()}};$staHashes|Set-Content (Join-Path $staOutput 'SHA256SUMS-Android.txt') -Encoding ASCII
+    $staHashes=@();foreach($file in @($dest,"$dest.sig",$staIdsig,(Join-Path $staOutput 'latest-android.json'))){$staHashes+="$(Get-AndroidSha256 $file)  $([IO.Path]::GetFileName($file))"};$staHashes|Set-Content (Join-Path $staOutput 'SHA256SUMS-Android.txt') -Encoding ASCII
     Write-Host "APK build successful: $dest";$staResult='success'
 }catch{Write-Host $_.Exception.Message -ForegroundColor Red;exit 1}
 finally{$env:STA_ANDROID_STORE_PASSWORD=$null;$env:STA_ANDROID_KEYSTORE=$null;$env:TAURI_SIGNING_PRIVATE_KEY=$null;$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$null;@{status=$staResult;finishedAt=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content (Join-Path $staOutput 'android-build-state.json');Stop-Transcript|Out-Null;Exit-StaBuildLock $staBuildLock}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — build maintenance
+
+- Enable Android release V4 explicitly alongside V2/V3; export and verify the matching `.apk.idsig` and include its checksum.
+- Avoid Kotlin incremental cache serialization across Windows drive roots while retaining same-drive module caches.
+- Remove the obsolete missing-ProGuard-rule bypass; isolate required Android 8 compatibility API suppressions.
+- Clarify self-signed Authenticode trust messages. Changes in this section have not yet been build-tested.
+
 ## 0.1.2
 
 - Added MIT licensing, third-party copyright/license inventory, source-availability and privacy/signing policies; packages include legal notices.
